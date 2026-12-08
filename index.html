@@ -69,7 +69,7 @@
             <div class="flex flex-col gap-2.5">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-medium text-gray-400">Nhạc nền Giáng sinh</span>
-                    <span id="saved-music-status" class="text-[11px] text-emerald-400/90 hidden">✓ Đã lưu tự động</span>
+                    <span id="saved-music-status" class="text-[11px] text-emerald-400/90 hidden">✓ Đã lưu vĩnh viễn</span>
                 </div>
                 <button id="toggle-music-btn" type="button" class="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-emerald-950/80 active:scale-95 border border-white/15 text-gray-200 py-3 px-4 rounded-xl shadow transition cursor-pointer">
                     <span id="music-icon" class="text-base">🔇</span>
@@ -94,8 +94,8 @@
         </div>
     </div>
 
-    <!-- Thẻ audio ẩn để phát nhạc người dùng tải lên -->
-    <audio id="custom-audio" loop></audio>
+    <!-- Thẻ audio ẩn để phát nhạc ngay khi mở trang -->
+    <audio id="custom-audio" loop autoplay playsinline preload="auto"></audio>
 
     <!-- Canvas chính hiển thị chữ ASCII -->
     <canvas id="ascii-canvas"></canvas>
@@ -237,7 +237,6 @@
 
         // --- CẬP NHẬT VẬT LÝ & CHUYỂN ĐỘNG ---
         function update(dt, elapsed) {
-            // Mục tiêu góc nghiêng đầu mèo sinh động với nhịp nghiêng trái/phải tự nhiên
             const tiltWave = Math.sin(elapsed * 1.65) * 0.24 + Math.sin(elapsed * 3.3) * 0.05;
             const bounceWave = Math.sin(elapsed * 3.3) * 0.016;
             let targetAngle = tiltWave;
@@ -359,7 +358,7 @@
             offCtx.arc(winX + winW * 0.245, winY + winH * 0.165, Math.max(2.0, W * 0.028), 0, Math.PI * 2);
             offCtx.fill();
 
-            // Ông già Noel bay lượn nhịp nhàng qua khung cửa sổ theo chu kỳ
+            // Ông già Noel bay lượn nhịp nhàng qua khung cửa sổ
             const santaCycle = (elapsed * 0.16) % 1;
             const santaX = winX - winW * 0.25 + santaCycle * (winW * 1.55);
             const santaY = winY + winH * 0.28 + Math.sin(elapsed * 2.6) * (winH * 0.045);
@@ -698,7 +697,6 @@
             const eyeR = headRx * 0.27;
 
             if (spring.isBlinking) {
-                // Nhắm mắt dễ thương
                 offCtx.strokeStyle = '#1e293b';
                 offCtx.lineWidth = Math.max(1.2, W * 0.01);
                 offCtx.beginPath();
@@ -839,7 +837,6 @@
                             continue;
                         }
                         if (introProgress < threshold + 0.08) {
-                            // Vòng sóng giải mã tia lửa đa sắc
                             const randChar = ASCII_CHARS[Math.floor(Math.random() * charLen)];
                             ctx.fillStyle = cellRevealColors[idx] || '#34d399';
                             ctx.fillText(randChar, c * cellW, py);
@@ -854,7 +851,6 @@
                     const ch = ASCII_CHARS[charIndex];
                     if (ch === ' ') continue;
 
-                    // Tăng nhẹ độ rực của màu sắc trên nền đen
                     const boost = 1.18;
                     const rCol = Math.min(255, Math.floor(red * boost));
                     const gCol = Math.min(255, Math.floor(green * boost));
@@ -882,20 +878,28 @@
             return glyphCount;
         }
 
-        // --- HỆ THỐNG ÂM THANH HỘP NHẠC NOEL (WEB AUDIO API) ---
+        // --- HỆ THỐNG DÀN NHẠC GIÁNG SINH ĐA ÂM (WEB AUDIO API) ---
         let audioCtx = null;
         let isMusicPlaying = false;
         let musicTimer = null;
         let noteIndex = 0;
 
-        // Giai điệu Jingle Bells (tần số Hz, thời lượng ms)
-        const JINGLE_BELLS = [
-            [659.25, 250], [659.25, 250], [659.25, 500],
-            [659.25, 250], [659.25, 250], [659.25, 500],
-            [659.25, 250], [783.99, 250], [523.25, 350], [587.33, 150], [659.25, 800],
-            [698.46, 250], [698.46, 250], [698.46, 350], [698.46, 150],
-            [698.46, 250], [659.25, 250], [659.25, 250], [659.25, 250],
-            [659.25, 250], [587.33, 250], [587.33, 250], [659.25, 250], [587.33, 500], [783.99, 500]
+        // Hợp âm & giai điệu Merry Christmas / Jingle Bells (tần số Hz, thời lượng ms)
+        const CHRISTMAS_MELODY = [
+            [392.00, 260], [523.25, 260], [523.25, 140], [587.33, 140], [523.25, 140], [493.88, 140],
+            [440.00, 260], [440.00, 260], [440.00, 260],
+            [587.33, 260], [587.33, 140], [659.25, 140], [587.33, 140], [523.25, 140],
+            [493.88, 260], [392.00, 260], [392.00, 260],
+            [659.25, 260], [659.25, 140], [698.46, 140], [659.25, 140], [587.33, 140],
+            [523.25, 260], [440.00, 260], [392.00, 140], [392.00, 140],
+            [440.00, 260], [587.33, 260], [493.88, 260], [523.25, 520],
+            // Chuyển sang điệp khúc Jingle Bells rộn ràng
+            [659.25, 240], [659.25, 240], [659.25, 480],
+            [659.25, 240], [659.25, 240], [659.25, 480],
+            [659.25, 240], [783.99, 240], [523.25, 340], [587.33, 140], [659.25, 760],
+            [698.46, 240], [698.46, 240], [698.46, 340], [698.46, 140],
+            [698.46, 240], [659.25, 240], [659.25, 240], [659.25, 240],
+            [659.25, 240], [587.33, 240], [587.33, 240], [659.25, 240], [587.33, 480], [783.99, 480]
         ];
 
         function playMusicBoxNote(freq, durationMs) {
@@ -909,29 +913,54 @@
             }
 
             const now = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
+            const durSec = durationMs / 1000;
 
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now);
+            // Lớp 1: Chuông Celesta chính
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(freq, now);
+            gain1.gain.setValueAtTime(0.001, now);
+            gain1.gain.exponentialRampToValueAtTime(0.14, now + 0.015);
+            gain1.gain.exponentialRampToValueAtTime(0.0008, now + durSec + 0.35);
+            osc1.connect(gain1);
+            gain1.connect(audioCtx.destination);
+            osc1.start(now);
+            osc1.stop(now + durSec + 0.4);
 
-            gain.gain.setValueAtTime(0.001, now);
-            gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0008, now + durationMs / 1000 + 0.35);
+            // Lớp 2: Chuông ngân quãng tám trên lung linh
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(freq * 2, now);
+            gain2.gain.setValueAtTime(0.0005, now);
+            gain2.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
+            gain2.gain.exponentialRampToValueAtTime(0.0004, now + durSec + 0.25);
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.start(now);
+            osc2.stop(now + durSec + 0.3);
 
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-
-            osc.start(now);
-            osc.stop(now + durationMs / 1000 + 0.4);
+            // Lớp 3: Đệm trầm ấm áp
+            const oscBass = audioCtx.createOscillator();
+            const gainBass = audioCtx.createGain();
+            oscBass.type = 'sine';
+            oscBass.frequency.setValueAtTime(freq * 0.5, now);
+            gainBass.gain.setValueAtTime(0.001, now);
+            gainBass.gain.exponentialRampToValueAtTime(0.06, now + 0.03);
+            gainBass.gain.exponentialRampToValueAtTime(0.0008, now + durSec + 0.3);
+            oscBass.connect(gainBass);
+            gainBass.connect(audioCtx.destination);
+            oscBass.start(now);
+            oscBass.stop(now + durSec + 0.35);
         }
 
         function scheduleNextNote() {
             if (!isMusicPlaying) return;
-            const [freq, dur] = JINGLE_BELLS[noteIndex % JINGLE_BELLS.length];
+            const [freq, dur] = CHRISTMAS_MELODY[noteIndex % CHRISTMAS_MELODY.length];
             playMusicBoxNote(freq, dur);
             noteIndex++;
-            musicTimer = setTimeout(scheduleNextNote, dur + 40);
+            musicTimer = setTimeout(scheduleNextNote, dur + 35);
         }
 
         // --- XỬ LÝ SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC ---
@@ -950,9 +979,17 @@
 
         let savedTrackName = '';
 
-        // --- HỆ THỐNG LƯU TRỮ TỰ ĐỘNG NHẠC (INDEXEDDB) ---
+        // --- HỆ THỐNG LƯU TRỮ NHẠC VĨNH VIỄN (INDEXEDDB + STORAGE PERSIST) ---
         const DB_NAME = 'ChristmasCatAudioDB';
         const STORE_NAME = 'audioStore';
+
+        async function requestPersistentStorage() {
+            if (navigator.storage && navigator.storage.persist) {
+                try {
+                    await navigator.storage.persist();
+                } catch (e) {}
+            }
+        }
 
         function openAudioDB() {
             return new Promise((resolve, reject) => {
@@ -960,7 +997,7 @@
                     reject(new Error('IndexedDB không được hỗ trợ'));
                     return;
                 }
-                const request = indexedDB.open(DB_NAME, 1);
+                const request = indexedDB.open(DB_NAME, 2);
                 request.onupgradeneeded = (event) => {
                     const db = event.target.result;
                     if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -974,11 +1011,12 @@
 
         async function saveMusicState(data) {
             try {
+                await requestPersistentStorage();
                 const db = await openAudioDB();
                 return new Promise((resolve, reject) => {
                     const tx = db.transaction(STORE_NAME, 'readwrite');
                     const store = tx.objectStore(STORE_NAME);
-                    const req = store.put(data, 'currentMusic');
+                    const req = store.put(data, 'permanentMusic');
                     req.onsuccess = () => resolve();
                     req.onerror = () => reject(req.error);
                 });
@@ -993,13 +1031,25 @@
                 return new Promise((resolve, reject) => {
                     const tx = db.transaction(STORE_NAME, 'readonly');
                     const store = tx.objectStore(STORE_NAME);
-                    const req = store.get('currentMusic');
+                    const req = store.get('permanentMusic');
                     req.onsuccess = () => resolve(req.result || null);
                     req.onerror = () => reject(req.error);
                 });
             } catch (e) {
                 return null;
             }
+        }
+
+        // Kiểm tra xem có file MP3 đính kèm sẵn trên GitHub không (music.mp3 hoặc tên file gốc)
+        async function checkBundledMp3() {
+            const candidates = ['music.mp3', encodeURI('atlasaudio-merry-christmas-617590 (1).mp3')];
+            for (const url of candidates) {
+                try {
+                    const res = await fetch(url, { method: 'HEAD' });
+                    if (res.ok) return url;
+                } catch (e) {}
+            }
+            return null;
         }
 
         function updateSavedUI(hasCustomFile) {
@@ -1014,48 +1064,78 @@
             }
         }
 
-        // Tự động khôi phục nhạc đã lưu khi mở lại trang
+        // Tự động khôi phục nhạc đã lưu hoặc phát ngay khi mở trang
         async function restoreSavedMusic() {
             const saved = await loadMusicState();
-            if (!saved) return;
+            const bundledUrl = await checkBundledMp3();
+            let hasActiveSource = false;
 
-            if (saved.fileBlob) {
-                const url = URL.createObjectURL(saved.fileBlob);
+            if (saved && saved.fileData) {
+                const blob = new Blob([saved.fileData], { type: saved.fileType || 'audio/mpeg' });
+                const url = URL.createObjectURL(blob);
                 customAudio.src = url;
                 savedTrackName = saved.fileName || 'Nhạc đã lưu';
                 updateSavedUI(true);
+                hasActiveSource = true;
+            } else if (bundledUrl) {
+                customAudio.src = bundledUrl;
+                savedTrackName = 'Nhạc Giáng Sinh (Đính kèm)';
+                hasActiveSource = true;
             }
 
-            if (saved.autoPlay) {
-                const startPlayback = () => {
-                    if (isMusicPlaying) return;
+            // Khởi tạo sẵn AudioContext ngay lập tức
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+
+            // Ép phát nhạc ngay lập tức khi mở trang
+            const forceStartPlayback = () => {
+                if (isMusicPlaying) return;
+                if (hasActiveSource || customAudio.src) {
+                    customAudio.muted = false;
+                    customAudio.volume = 1.0;
+                    customAudio.play().then(() => {
+                        isMusicPlaying = true;
+                        musicIcon.textContent = '🔊';
+                        musicLabel.textContent = (savedTrackName || 'Đang phát nhạc').slice(0, 22);
+                    }).catch(() => {
+                        isMusicPlaying = false;
+                        musicIcon.textContent = '🔇';
+                        musicLabel.textContent = 'Chạm màn hình phát nhạc';
+                    });
+                } else {
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(() => {});
+                    }
                     isMusicPlaying = true;
                     musicIcon.textContent = '🔊';
-                    if (customAudio.src) {
-                        musicLabel.textContent = savedTrackName.slice(0, 22);
-                        customAudio.play().catch(() => {
-                            isMusicPlaying = false;
-                            musicIcon.textContent = '🔇';
-                            musicLabel.textContent = `Phát: ${savedTrackName.slice(0, 16)}`;
-                        });
-                    } else {
-                        musicLabel.textContent = 'Đang phát nhạc Noel';
-                        scheduleNextNote();
-                    }
-                };
+                    musicLabel.textContent = 'Đang phát dàn nhạc Noel';
+                    scheduleNextNote();
+                }
+            };
 
-                // Thử tự động phát ngay lập tức; nếu trình duyệt chặn autoplay thì tự phát ngay khi chạm màn hình
-                startPlayback();
-                const unlockAudio = () => {
-                    if (!isMusicPlaying && saved.autoPlay) {
-                        startPlayback();
-                    }
-                    window.removeEventListener('pointerdown', unlockAudio);
-                };
-                window.addEventListener('pointerdown', unlockAudio, { once: true });
-            } else if (savedTrackName) {
-                musicLabel.textContent = `Phát: ${savedTrackName.slice(0, 18)}`;
-            }
+            forceStartPlayback();
+
+            const unlockOnFirstGesture = () => {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if (!isMusicPlaying) {
+                    forceStartPlayback();
+                }
+                if (isMusicPlaying && (!audioCtx || audioCtx.state === 'running')) {
+                    ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt =>
+                        window.removeEventListener(evt, unlockOnFirstGesture)
+                    );
+                }
+            };
+
+            ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt =>
+                window.addEventListener(evt, unlockOnFirstGesture, { passive: true })
+            );
         }
 
         let startTime = performance.now();
@@ -1090,7 +1170,7 @@
                     musicLabel.textContent = (savedTrackName || 'Đang phát nhạc').slice(0, 22);
                     customAudio.play().catch(() => {});
                 } else {
-                    musicLabel.textContent = 'Đang phát nhạc Noel';
+                    musicLabel.textContent = 'Đang phát dàn nhạc Noel';
                     scheduleNextNote();
                 }
             } else {
@@ -1102,7 +1182,8 @@
 
             const existing = await loadMusicState();
             await saveMusicState({
-                fileBlob: existing ? existing.fileBlob : null,
+                fileData: existing ? existing.fileData : null,
+                fileType: existing ? existing.fileType : '',
                 fileName: existing ? existing.fileName : '',
                 autoPlay: isMusicPlaying
             });
@@ -1112,12 +1193,17 @@
             const file = e.target.files && e.target.files[0];
             if (!file) return;
             clearTimeout(musicTimer);
-            const url = URL.createObjectURL(file);
+
+            const arrayBuffer = await file.arrayBuffer();
+            const blob = new Blob([arrayBuffer], { type: file.type || 'audio/mpeg' });
+            const url = URL.createObjectURL(blob);
+
             customAudio.src = url;
             savedTrackName = file.name;
 
             await saveMusicState({
-                fileBlob: file,
+                fileData: arrayBuffer,
+                fileType: file.type || 'audio/mpeg',
                 fileName: file.name,
                 autoPlay: true
             });
@@ -1138,13 +1224,14 @@
             updateSavedUI(false);
 
             await saveMusicState({
-                fileBlob: null,
+                fileData: null,
+                fileType: '',
                 fileName: '',
                 autoPlay: isMusicPlaying
             });
 
             if (isMusicPlaying) {
-                musicLabel.textContent = 'Đang phát nhạc Noel';
+                musicLabel.textContent = 'Đang phát dàn nhạc Noel';
                 scheduleNextNote();
             } else {
                 musicLabel.textContent = 'Bật nhạc Noel';
