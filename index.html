@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -236,18 +237,20 @@
 
         // --- CẬP NHẬT VẬT LÝ & CHUYỂN ĐỘNG ---
         function update(dt, elapsed) {
-            // Mục tiêu góc nghiêng đầu mèo
-            let targetAngle = Math.sin(elapsed * 1.4) * 0.14;
-            let targetDy = Math.sin(elapsed * 2.8) * 0.008;
+            // Mục tiêu góc nghiêng đầu mèo sinh động với nhịp nghiêng trái/phải tự nhiên
+            const tiltWave = Math.sin(elapsed * 1.65) * 0.24 + Math.sin(elapsed * 3.3) * 0.05;
+            const bounceWave = Math.sin(elapsed * 3.3) * 0.016;
+            let targetAngle = tiltWave;
+            let targetDy = bounceWave;
 
             if (pointer.active && (elapsed - pointer.lastInteractTime < 3.5)) {
-                targetAngle = (pointer.x - 0.44) * 0.55;
-                targetDy = (pointer.y - 0.5) * 0.025;
+                targetAngle = (pointer.x - 0.44) * 0.65;
+                targetDy = (pointer.y - 0.5) * 0.032;
             }
 
             // Vật lý lò xo tắt dần cho đầu
-            const wHead = 2 * Math.PI * 2.8;
-            const zHead = 0.48;
+            const wHead = 2 * Math.PI * 3.1;
+            const zHead = 0.42;
             const forceAngle = wHead * wHead * (targetAngle - spring.angle) - 2 * zHead * wHead * spring.angleVel;
             spring.angleVel += forceAngle * dt;
             spring.angle += spring.angleVel * dt;
@@ -257,21 +260,21 @@
             spring.dy += spring.dyVel * dt;
 
             // Vật lý lò xo trễ cho đôi tai mềm mại
-            const wEar = 2 * Math.PI * 1.9;
-            const zEar = 0.26;
+            const wEar = 2 * Math.PI * 2.1;
+            const zEar = 0.22;
             const forceEar = wEar * wEar * (spring.angle - spring.earLag) - 2 * zEar * wEar * spring.earVel;
             spring.earVel += forceEar * dt;
             spring.earLag += spring.earVel * dt;
 
-            // Mắt liếc theo tay/chuột
-            const targetEyeX = pointer.active ? (pointer.x - 0.44) * 0.035 : Math.sin(elapsed * 0.9) * 0.012;
-            const targetEyeY = pointer.active ? (pointer.y - 0.48) * 0.025 : Math.cos(elapsed * 1.1) * 0.006;
+            // Mắt liếc theo tay/chuột hoặc đảo nhẹ đầy tò mò
+            const targetEyeX = pointer.active ? (pointer.x - 0.44) * 0.042 : Math.sin(elapsed * 1.25) * 0.018;
+            const targetEyeY = pointer.active ? (pointer.y - 0.48) * 0.03 : Math.cos(elapsed * 1.5) * 0.009;
             spring.eyeX += (targetEyeX - spring.eyeX) * Math.min(1, dt * 8);
             spring.eyeY += (targetEyeY - spring.eyeY) * Math.min(1, dt * 8);
 
             // Chớp mắt tự nhiên
             spring.blinkTimer += dt;
-            if (!spring.isBlinking && spring.blinkTimer > 3.2 + Math.sin(elapsed) * 1.2) {
+            if (!spring.isBlinking && spring.blinkTimer > 2.8 + Math.sin(elapsed) * 1.0) {
                 spring.isBlinking = true;
                 spring.blinkTimer = 0;
             } else if (spring.isBlinking && spring.blinkTimer > 0.14) {
@@ -339,6 +342,133 @@
             skyGrad.addColorStop(1, '#1e293b');
             offCtx.fillStyle = skyGrad;
             offCtx.fillRect(winX, winY, winW, winH);
+
+            // --- ÔNG GIÀ NOEL CƯỠI XE TUẦN LỘC BAY NGOÀI CỬA SỔ ---
+            offCtx.save();
+            offCtx.beginPath();
+            offCtx.rect(winX, winY, winW, winH);
+            offCtx.clip();
+
+            // Vầng trăng khuyết vàng dịu góc trên cửa sổ
+            offCtx.fillStyle = '#fef08a';
+            offCtx.beginPath();
+            offCtx.arc(winX + winW * 0.22, winY + winH * 0.18, Math.max(2.2, W * 0.032), 0, Math.PI * 2);
+            offCtx.fill();
+            offCtx.fillStyle = '#131c31';
+            offCtx.beginPath();
+            offCtx.arc(winX + winW * 0.245, winY + winH * 0.165, Math.max(2.0, W * 0.028), 0, Math.PI * 2);
+            offCtx.fill();
+
+            // Ông già Noel bay lượn nhịp nhàng qua khung cửa sổ theo chu kỳ
+            const santaCycle = (elapsed * 0.16) % 1;
+            const santaX = winX - winW * 0.25 + santaCycle * (winW * 1.55);
+            const santaY = winY + winH * 0.28 + Math.sin(elapsed * 2.6) * (winH * 0.045);
+            const sScale = Math.max(0.65, W * 0.0085);
+
+            offCtx.save();
+            offCtx.translate(santaX, santaY);
+            offCtx.rotate(-0.08 + Math.cos(elapsed * 2.6) * 0.05);
+
+            // Chú tuần lộc dẫn đường phía trước
+            const deerX = 11 * sScale;
+            const deerY = -1.5 * sScale + Math.sin(elapsed * 8) * 0.8 * sScale;
+            offCtx.fillStyle = '#b45309';
+            offCtx.beginPath();
+            offCtx.ellipse(deerX, deerY, 3.8 * sScale, 2.0 * sScale, 0, 0, Math.PI * 2);
+            offCtx.fill();
+            // Đầu & gạc tuần lộc
+            offCtx.beginPath();
+            offCtx.arc(deerX + 3.4 * sScale, deerY - 2.0 * sScale, 1.7 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+            offCtx.strokeStyle = '#fde68a';
+            offCtx.lineWidth = Math.max(0.7, 0.6 * sScale);
+            offCtx.beginPath();
+            offCtx.moveTo(deerX + 3.2 * sScale, deerY - 3.5 * sScale);
+            offCtx.lineTo(deerX + 2.8 * sScale, deerY - 5.5 * sScale);
+            offCtx.moveTo(deerX + 3.8 * sScale, deerY - 3.5 * sScale);
+            offCtx.lineTo(deerX + 4.8 * sScale, deerY - 5.2 * sScale);
+            offCtx.stroke();
+            // Mũi đỏ phát sáng của tuần lộc Rudolph
+            offCtx.fillStyle = '#ff2a2a';
+            offCtx.beginPath();
+            offCtx.arc(deerX + 5.1 * sScale, deerY - 2.0 * sScale, 0.95 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+
+            // Dây cương vàng nối từ xe trượt tới tuần lộc
+            offCtx.strokeStyle = '#fbbf24';
+            offCtx.lineWidth = Math.max(0.6, 0.45 * sScale);
+            offCtx.beginPath();
+            offCtx.moveTo(1.5 * sScale, -0.5 * sScale);
+            offCtx.lineTo(deerX - 2.5 * sScale, deerY - 0.5 * sScale);
+            offCtx.stroke();
+
+            // Cỗ xe trượt tuyết màu đỏ viền vàng
+            offCtx.fillStyle = '#dc2626';
+            offCtx.beginPath();
+            offCtx.roundRect(-6.5 * sScale, -1.2 * sScale, 9.5 * sScale, 3.6 * sScale, 1.2 * sScale);
+            offCtx.fill();
+            offCtx.strokeStyle = '#fbbf24';
+            offCtx.lineWidth = Math.max(0.8, 0.7 * sScale);
+            offCtx.beginPath();
+            offCtx.moveTo(-7.5 * sScale, 3.2 * sScale);
+            offCtx.lineTo(4.2 * sScale, 3.2 * sScale);
+            offCtx.quadraticCurveTo(5.8 * sScale, 3.2 * sScale, 6.2 * sScale, 1.6 * sScale);
+            offCtx.stroke();
+
+            // Túi quà đầy ắp phía sau xe
+            offCtx.fillStyle = '#15803d';
+            offCtx.beginPath();
+            offCtx.arc(-4.2 * sScale, -2.2 * sScale, 2.6 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+
+            // Thân & đầu Ông già Noel
+            offCtx.fillStyle = '#ef4444';
+            offCtx.beginPath();
+            offCtx.arc(-0.2 * sScale, -2.5 * sScale, 2.7 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+            // Chòm râu trắng bồng bềnh
+            offCtx.fillStyle = '#ffffff';
+            offCtx.beginPath();
+            offCtx.arc(0.4 * sScale, -4.3 * sScale, 2.0 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+            // Khuôn mặt hồng hào
+            offCtx.fillStyle = '#fed7aa';
+            offCtx.beginPath();
+            offCtx.arc(0.5 * sScale, -5.0 * sScale, 1.3 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+            // Mũ đỏ chóp trắng
+            offCtx.fillStyle = '#dc2626';
+            offCtx.beginPath();
+            offCtx.moveTo(-1.0 * sScale, -5.7 * sScale);
+            offCtx.lineTo(1.8 * sScale, -5.7 * sScale);
+            offCtx.lineTo(-0.5 * sScale, -8.2 * sScale);
+            offCtx.closePath();
+            offCtx.fill();
+            offCtx.fillStyle = '#ffffff';
+            offCtx.beginPath();
+            offCtx.arc(-0.7 * sScale, -8.3 * sScale, 0.8 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+
+            // Cánh tay ông già Noel vẫy chào vui vẻ
+            const waveAngle = Math.sin(elapsed * 7) * 0.45;
+            offCtx.save();
+            offCtx.translate(1.2 * sScale, -3.2 * sScale);
+            offCtx.rotate(-0.6 + waveAngle);
+            offCtx.strokeStyle = '#ef4444';
+            offCtx.lineWidth = Math.max(1.2, 1.3 * sScale);
+            offCtx.lineCap = 'round';
+            offCtx.beginPath();
+            offCtx.moveTo(0, 0);
+            offCtx.lineTo(0, -2.6 * sScale);
+            offCtx.stroke();
+            offCtx.fillStyle = '#ffffff';
+            offCtx.beginPath();
+            offCtx.arc(0, -2.8 * sScale, 0.7 * sScale, 0, Math.PI * 2);
+            offCtx.fill();
+            offCtx.restore();
+
+            offCtx.restore();
+            offCtx.restore();
 
             // Hạt tuyết rơi bên ngoài
             offCtx.fillStyle = '#e2e8f0';
@@ -420,32 +550,34 @@
             // 5. CHÚ MÈO GIÁNG SINH Ở TRUNG TÂM
             const catX = W * 0.44;
             const catBaseY = H * 0.86;
+            const breathe = Math.sin(elapsed * 3.3) * H * 0.006;
 
-            // Đuôi mèo uốn cong sang phải
-            const tailWag = Math.sin(elapsed * 2.2) * W * 0.025;
+            // Đuôi mèo vẫy mềm mại sang phải
+            const tailWag = Math.sin(elapsed * 3.2) * W * 0.042;
+            const tailLift = Math.cos(elapsed * 3.2) * H * 0.015;
             offCtx.strokeStyle = '#cbd5e1';
             offCtx.lineWidth = Math.max(2.5, W * 0.042);
             offCtx.lineCap = 'round';
             offCtx.beginPath();
             offCtx.moveTo(catX + W * 0.11, catBaseY - H * 0.03);
-            offCtx.quadraticCurveTo(catX + W * 0.26, catBaseY - H * 0.02, catX + W * 0.25 + tailWag, catBaseY - H * 0.15);
+            offCtx.quadraticCurveTo(catX + W * 0.27, catBaseY - H * 0.02, catX + W * 0.25 + tailWag, catBaseY - H * 0.16 + tailLift);
             offCtx.stroke();
 
-            // Thân mèo ngồi
-            const bodyGrad = offCtx.createRadialGradient(catX, catBaseY - H * 0.14, W * 0.02, catX, catBaseY - H * 0.14, W * 0.22);
+            // Thân mèo ngồi có nhịp thở nhún nhẹ
+            const bodyGrad = offCtx.createRadialGradient(catX, catBaseY - H * 0.14 + breathe, W * 0.02, catX, catBaseY - H * 0.14 + breathe, W * 0.22);
             bodyGrad.addColorStop(0, '#f8fafc');
             bodyGrad.addColorStop(0.7, '#cbd5e1');
             bodyGrad.addColorStop(1, '#64748b');
             offCtx.fillStyle = bodyGrad;
             offCtx.beginPath();
-            offCtx.ellipse(catX, catBaseY - H * 0.14, W * 0.16, H * 0.17, 0, 0, Math.PI * 2);
+            offCtx.ellipse(catX, catBaseY - H * 0.14 + breathe * 0.5, W * 0.16 + breathe * 0.2, H * 0.17 - breathe * 0.4, 0, 0, Math.PI * 2);
             offCtx.fill();
 
             // Vệt lông xám trên thân
             offCtx.fillStyle = '#475569';
             offCtx.beginPath();
-            offCtx.ellipse(catX - W * 0.11, catBaseY - H * 0.14, W * 0.045, H * 0.09, -0.2, 0, Math.PI * 2);
-            offCtx.ellipse(catX + W * 0.11, catBaseY - H * 0.14, W * 0.045, H * 0.09, 0.2, 0, Math.PI * 2);
+            offCtx.ellipse(catX - W * 0.11, catBaseY - H * 0.14 + breathe * 0.5, W * 0.045, H * 0.09, -0.2, 0, Math.PI * 2);
+            offCtx.ellipse(catX + W * 0.11, catBaseY - H * 0.14 + breathe * 0.5, W * 0.045, H * 0.09, 0.2, 0, Math.PI * 2);
             offCtx.fill();
 
             // Dây đèn Noel quấn quanh người chú mèo
@@ -453,14 +585,14 @@
             offCtx.strokeStyle = '#334155';
             offCtx.lineWidth = Math.max(0.8, W * 0.006);
             offCtx.beginPath();
-            offCtx.moveTo(catX - W * 0.15, catBaseY - H * 0.18);
-            offCtx.quadraticCurveTo(catX, catBaseY - H * 0.11, catX + W * 0.15, catBaseY - H * 0.16);
+            offCtx.moveTo(catX - W * 0.15, catBaseY - H * 0.18 + breathe * 0.6);
+            offCtx.quadraticCurveTo(catX, catBaseY - H * 0.11 + breathe * 0.6, catX + W * 0.15, catBaseY - H * 0.16 + breathe * 0.6);
             offCtx.stroke();
 
             for (let i = 0; i < 5; i++) {
                 const t = i / 4;
                 const lx = catX - W * 0.13 + t * W * 0.26;
-                const ly = catBaseY - H * 0.165 + Math.sin(t * Math.PI) * H * 0.032;
+                const ly = catBaseY - H * 0.165 + Math.sin(t * Math.PI) * H * 0.032 + breathe * 0.6;
                 const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.5 + i);
                 offCtx.fillStyle = catLights[i];
                 offCtx.globalAlpha = pulse;
@@ -470,8 +602,8 @@
             }
             offCtx.globalAlpha = 1;
 
-            // Chiếc nơ đỏ xinh xắn ở cổ
-            const bowY = catBaseY - H * 0.285;
+            // Chiếc nơ đỏ xinh xắn ở cổ nhún theo nhịp thở
+            const bowY = catBaseY - H * 0.285 + breathe * 0.8;
             offCtx.fillStyle = '#dc2626';
             offCtx.beginPath();
             offCtx.moveTo(catX, bowY);
@@ -499,8 +631,8 @@
             const headRx = W * 0.19;
             const headRy = H * 0.145;
 
-            // Hai tai mèo với độ trễ lò xo
-            const earSway = (spring.earLag - spring.angle) * 0.65;
+            // Hai tai mèo với độ trễ lò xo + nhịp vẫy nhẹ độc lập
+            const earSway = (spring.earLag - spring.angle) * 0.85 + Math.sin(elapsed * 4.2) * 0.06;
             
             // Tai trái
             offCtx.save();
@@ -526,7 +658,7 @@
             // Tai phải
             offCtx.save();
             offCtx.translate(headRx * 0.62, -headRy * 0.72);
-            offCtx.rotate(0.22 + earSway);
+            offCtx.rotate(0.22 - earSway * 0.85);
             offCtx.fillStyle = '#94a3b8';
             offCtx.beginPath();
             offCtx.moveTo(-headRx * 0.38, headRy * 0.15);
@@ -629,6 +761,23 @@
             offCtx.quadraticCurveTo(-headRx * 0.06, headRy * 0.53, 0, headRy * 0.44);
             offCtx.quadraticCurveTo(headRx * 0.06, headRy * 0.53, headRx * 0.13, headRy * 0.46);
             offCtx.stroke();
+
+            // Ria mép rung rinh nhẹ hai bên má
+            const whiskerTwitch = Math.sin(elapsed * 5.2) * 0.07;
+            offCtx.strokeStyle = '#94a3b8';
+            offCtx.lineWidth = Math.max(0.8, W * 0.006);
+            [-1, 1].forEach(side => {
+                for (let wIdx = -1; wIdx <= 1; wIdx++) {
+                    offCtx.beginPath();
+                    const startX = side * headRx * 0.68;
+                    const startY = headRy * (0.22 + wIdx * 0.09);
+                    const endX = side * headRx * 1.15;
+                    const endY = startY + (wIdx * 0.08 + whiskerTwitch * side) * headRy;
+                    offCtx.moveTo(startX, startY);
+                    offCtx.quadraticCurveTo((startX + endX) * 0.5, startY - headRy * 0.03, endX, endY);
+                    offCtx.stroke();
+                }
+            });
 
             offCtx.restore();
 
@@ -1073,3 +1222,4 @@
     </script>
 </body>
 </html>
+```
