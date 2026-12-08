@@ -37,8 +37,8 @@
 </head>
 <body class="relative w-screen h-screen overflow-hidden">
 
-    <!-- Thẻ audio ẩn ưu tiên phát file music.mp3 nếu có trên GitHub -->
-    <audio id="custom-audio" loop playsinline preload="auto"></audio>
+    <!-- Thẻ audio ẩn ưu tiên phát trực tiếp file music.mp3 bạn tải lên GitHub -->
+    <audio id="custom-audio" src="music.mp3" loop playsinline preload="auto"></audio>
 
     <!-- Canvas chính hiển thị cả Hộp Quà ASCII và Mèo Giáng Sinh ASCII -->
     <canvas id="ascii-canvas"></canvas>
@@ -1115,22 +1115,31 @@
         }
 
         // Kiểm tra xem trên GitHub có file music.mp3 hoặc atlasaudio-merry-christmas-617590 (1).mp3 không
+        let audioReadyPromise = null;
         async function detectGithubAudio() {
             const candidates = [
                 'music.mp3',
+                'Music.mp3',
+                'MUSIC.MP3',
                 'atlasaudio-merry-christmas-617590 (1).mp3',
                 'atlasaudio-merry-christmas-617590 (1)_2.mp3'
             ];
             for (const fileName of candidates) {
                 try {
-                    const res = await fetch(encodeURI(fileName), { method: 'HEAD' });
+                    const encoded = encodeURI(fileName);
+                    const res = await fetch(encoded, { method: 'HEAD' });
                     if (res.ok) {
-                        customAudio.src = encodeURI(fileName);
+                        if (customAudio.getAttribute('src') !== encoded) {
+                            customAudio.src = encoded;
+                            customAudio.load();
+                        }
                         hasGithubMp3 = true;
-                        break;
+                        return true;
                     }
                 } catch (e) {}
             }
+            hasGithubMp3 = false;
+            return false;
         }
 
         function startChristmasMusic() {
@@ -1138,12 +1147,23 @@
             isMusicPlaying = true;
             ensureAudioContext();
 
-            if (hasGithubMp3 && customAudio.src) {
-                customAudio.play().catch(() => {
-                    hasGithubMp3 = false;
-                    scheduleNextScoreStep();
+            // Luôn ưu tiên thử phát trực tiếp file MP3 trên GitHub trước
+            customAudio.volume = 1.0;
+            const playPromise = customAudio.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    hasGithubMp3 = true;
+                    clearTimeout(musicTimer);
+                }).catch(async () => {
+                    // Nếu tên file khác music.mp3, dò tìm các tên còn lại và phát lại ngay
+                    const found = await detectGithubAudio();
+                    if (found) {
+                        customAudio.play().catch(() => scheduleNextScoreStep());
+                    } else {
+                        scheduleNextScoreStep();
+                    }
                 });
-            } else {
+            } else if (!hasGithubMp3) {
                 scheduleNextScoreStep();
             }
         }
@@ -1228,7 +1248,7 @@
         // Khởi tạo ngay lập tức
         initParticles();
         resize();
-        detectGithubAudio();
+        audioReadyPromise = detectGithubAudio();
         setTimeout(resize, 120);
         requestAnimationFrame(animate);
     </script>
