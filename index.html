@@ -36,64 +36,6 @@
 </head>
 <body class="relative w-screen h-screen overflow-hidden">
 
-    <!-- Nút nhỏ gọn ở góc trên phải để mở trang Cài đặt & Nhạc -->
-    <button id="open-settings-btn" type="button" class="fixed top-3 right-3 z-20 flex items-center justify-center w-11 h-11 bg-black/65 hover:bg-white/20 active:scale-95 backdrop-blur-md border border-white/20 text-gray-200 rounded-full shadow-lg transition cursor-pointer" title="Mở trang Cài đặt & Nhạc">
-        <span class="text-lg">⚙️</span>
-    </button>
-
-    <!-- Trang Cài đặt & Nhạc riêng biệt -->
-    <div id="settings-page" class="fixed inset-0 z-30 hidden flex-col items-center justify-center bg-black/85 backdrop-blur-xl p-5">
-        <div class="w-full max-w-sm bg-[#0c1017] border border-white/15 rounded-2xl p-6 shadow-2xl flex flex-col gap-5">
-            <!-- Tiêu đề & Nút quay lại màn hình mèo -->
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                <h2 class="text-base font-semibold text-white flex items-center gap-2">
-                    <span>🎄</span> Cài đặt & Âm thanh
-                </h2>
-                <button id="close-settings-btn" type="button" class="text-xs bg-white/10 hover:bg-white/20 text-gray-200 px-3.5 py-2 rounded-lg transition cursor-pointer">
-                    ✕ Quay lại
-                </button>
-            </div>
-
-            <!-- Thông số kỹ thuật -->
-            <div class="bg-black/60 border border-white/10 rounded-xl p-3.5 font-mono text-xs text-gray-300">
-                <div class="flex items-center gap-2 text-emerald-400 font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>christmas_cat.ascii • active</span>
-                </div>
-                <div id="stats-bar" class="text-[11px] text-gray-400 mt-1.5">
-                    frame 0 • glyphs 0 • 60 fps
-                </div>
-            </div>
-
-            <!-- Khu vực điều khiển nhạc Giáng sinh & tải nhạc riêng -->
-            <div class="flex flex-col gap-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-medium text-gray-400">Nhạc nền Giáng sinh</span>
-                    <span id="saved-music-status" class="text-[11px] text-emerald-400/90 hidden">✓ Đã lưu vĩnh viễn</span>
-                </div>
-                <button id="toggle-music-btn" type="button" class="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-emerald-950/80 active:scale-95 border border-white/15 text-gray-200 py-3 px-4 rounded-xl shadow transition cursor-pointer">
-                    <span id="music-icon" class="text-base">🔇</span>
-                    <span id="music-label" class="font-sans font-medium text-sm">Bật nhạc Noel</span>
-                </button>
-                <div class="flex gap-2">
-                    <label for="audio-upload" class="flex-1 flex items-center justify-center gap-2 bg-white/5 hover:bg-amber-950/80 active:scale-95 border border-white/15 text-amber-300 py-3 px-4 rounded-xl shadow transition cursor-pointer" title="Chọn file nhạc từ máy của bạn">
-                        <span class="text-base">🎵</span>
-                        <span class="font-sans font-medium text-sm">Thêm nhạc từ thiết bị</span>
-                    </label>
-                    <button id="clear-saved-music-btn" type="button" class="hidden items-center justify-center bg-rose-950/60 hover:bg-rose-900/80 active:scale-95 border border-rose-500/30 text-rose-300 px-3.5 rounded-xl shadow transition cursor-pointer" title="Xóa nhạc đã lưu để dùng lại nhạc Noel mặc định">
-                        🗑️
-                    </button>
-                </div>
-                <input id="audio-upload" type="file" accept="audio/*" class="hidden">
-            </div>
-
-            <!-- Nút chạy lại hiệu ứng mở màn -->
-            <button id="replay-intro-btn" type="button" class="w-full flex items-center justify-center gap-2 bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-emerald-300 py-3 px-4 rounded-xl text-xs font-medium transition cursor-pointer">
-                <span>✨</span> Chạy lại hiệu ứng xuất hiện
-            </button>
-        </div>
-    </div>
-
     <!-- Thẻ audio ẩn để phát nhạc ngay khi mở trang -->
     <audio id="custom-audio" loop autoplay playsinline preload="auto"></audio>
 
@@ -792,13 +734,13 @@
         function renderAsciiFromOffscreen(elapsed) {
             const w = offCanvas.width;
             const h = offCanvas.height;
-            if (w <= 0 || h <= 0) return 0;
+            if (w <= 0 || h <= 0) return;
 
             let imgData;
             try {
                 imgData = offCtx.getImageData(0, 0, w, h).data;
             } catch (err) {
-                return 0;
+                return;
             }
 
             const rect = canvas.getBoundingClientRect();
@@ -815,8 +757,6 @@
             const cellH = screenH / h;
             const introProgress = Math.min(1, elapsed / INTRO_DURATION);
             const isIntro = introProgress < 1;
-
-            let glyphCount = 0;
             const charLen = ASCII_CHARS.length - 1;
 
             for (let r = 0; r < h; r++) {
@@ -840,7 +780,6 @@
                             const randChar = ASCII_CHARS[Math.floor(Math.random() * charLen)];
                             ctx.fillStyle = cellRevealColors[idx] || '#34d399';
                             ctx.fillText(randChar, c * cellW, py);
-                            glyphCount++;
                             continue;
                         }
                     }
@@ -858,7 +797,6 @@
 
                     ctx.fillStyle = `rgb(${rCol},${gCol},${bCol})`;
                     ctx.fillText(ch, c * cellW, py);
-                    glyphCount++;
                 }
             }
 
@@ -874,8 +812,6 @@
                 ctx.stroke();
                 ctx.restore();
             }
-
-            return glyphCount;
         }
 
         // --- HỆ THỐNG DÀN NHẠC GIÁNG SINH ĐA ÂM (WEB AUDIO API) ---
@@ -884,7 +820,6 @@
         let musicTimer = null;
         let noteIndex = 0;
 
-        // Hợp âm & giai điệu Merry Christmas / Jingle Bells (tần số Hz, thời lượng ms)
         const CHRISTMAS_MELODY = [
             [392.00, 260], [523.25, 260], [523.25, 140], [587.33, 140], [523.25, 140], [493.88, 140],
             [440.00, 260], [440.00, 260], [440.00, 260],
@@ -893,7 +828,6 @@
             [659.25, 260], [659.25, 140], [698.46, 140], [659.25, 140], [587.33, 140],
             [523.25, 260], [440.00, 260], [392.00, 140], [392.00, 140],
             [440.00, 260], [587.33, 260], [493.88, 260], [523.25, 520],
-            // Chuyển sang điệp khúc Jingle Bells rộn ràng
             [659.25, 240], [659.25, 240], [659.25, 480],
             [659.25, 240], [659.25, 240], [659.25, 480],
             [659.25, 240], [783.99, 240], [523.25, 340], [587.33, 140], [659.25, 760],
@@ -915,7 +849,6 @@
             const now = audioCtx.currentTime;
             const durSec = durationMs / 1000;
 
-            // Lớp 1: Chuông Celesta chính
             const osc1 = audioCtx.createOscillator();
             const gain1 = audioCtx.createGain();
             osc1.type = 'sine';
@@ -928,7 +861,6 @@
             osc1.start(now);
             osc1.stop(now + durSec + 0.4);
 
-            // Lớp 2: Chuông ngân quãng tám trên lung linh
             const osc2 = audioCtx.createOscillator();
             const gain2 = audioCtx.createGain();
             osc2.type = 'triangle';
@@ -941,7 +873,6 @@
             osc2.start(now);
             osc2.stop(now + durSec + 0.3);
 
-            // Lớp 3: Đệm trầm ấm áp
             const oscBass = audioCtx.createOscillator();
             const gainBass = audioCtx.createGain();
             oscBass.type = 'sine';
@@ -963,33 +894,10 @@
             musicTimer = setTimeout(scheduleNextNote, dur + 35);
         }
 
-        // --- XỬ LÝ SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC ---
-        const openSettingsBtn = document.getElementById('open-settings-btn');
-        const closeSettingsBtn = document.getElementById('close-settings-btn');
-        const settingsPage = document.getElementById('settings-page');
-        const toggleMusicBtn = document.getElementById('toggle-music-btn');
-        const musicIcon = document.getElementById('music-icon');
-        const musicLabel = document.getElementById('music-label');
-        const audioUpload = document.getElementById('audio-upload');
+        // --- TỰ ĐỘNG PHÁT NHẠC KHI MỞ TRANG ---
         const customAudio = document.getElementById('custom-audio');
-        const replayIntroBtn = document.getElementById('replay-intro-btn');
-        const statsBar = document.getElementById('stats-bar');
-        const savedMusicStatus = document.getElementById('saved-music-status');
-        const clearSavedMusicBtn = document.getElementById('clear-saved-music-btn');
-
-        let savedTrackName = '';
-
-        // --- HỆ THỐNG LƯU TRỮ NHẠC VĨNH VIỄN (INDEXEDDB + STORAGE PERSIST) ---
         const DB_NAME = 'ChristmasCatAudioDB';
         const STORE_NAME = 'audioStore';
-
-        async function requestPersistentStorage() {
-            if (navigator.storage && navigator.storage.persist) {
-                try {
-                    await navigator.storage.persist();
-                } catch (e) {}
-            }
-        }
 
         function openAudioDB() {
             return new Promise((resolve, reject) => {
@@ -1009,22 +917,6 @@
             });
         }
 
-        async function saveMusicState(data) {
-            try {
-                await requestPersistentStorage();
-                const db = await openAudioDB();
-                return new Promise((resolve, reject) => {
-                    const tx = db.transaction(STORE_NAME, 'readwrite');
-                    const store = tx.objectStore(STORE_NAME);
-                    const req = store.put(data, 'permanentMusic');
-                    req.onsuccess = () => resolve();
-                    req.onerror = () => reject(req.error);
-                });
-            } catch (e) {
-                console.warn('Không thể lưu dữ liệu nhạc:', e);
-            }
-        }
-
         async function loadMusicState() {
             try {
                 const db = await openAudioDB();
@@ -1040,7 +932,6 @@
             }
         }
 
-        // Kiểm tra xem có file MP3 đính kèm sẵn trên GitHub không (music.mp3 hoặc tên file gốc)
         async function checkBundledMp3() {
             const candidates = ['music.mp3', encodeURI('atlasaudio-merry-christmas-617590 (1).mp3')];
             for (const url of candidates) {
@@ -1052,38 +943,20 @@
             return null;
         }
 
-        function updateSavedUI(hasCustomFile) {
-            if (hasCustomFile) {
-                savedMusicStatus.classList.remove('hidden');
-                clearSavedMusicBtn.classList.remove('hidden');
-                clearSavedMusicBtn.classList.add('flex');
-            } else {
-                savedMusicStatus.classList.add('hidden');
-                clearSavedMusicBtn.classList.add('hidden');
-                clearSavedMusicBtn.classList.remove('flex');
-            }
-        }
-
-        // Tự động khôi phục nhạc đã lưu hoặc phát ngay khi mở trang
-        async function restoreSavedMusic() {
+        async function initAutoMusic() {
             const saved = await loadMusicState();
             const bundledUrl = await checkBundledMp3();
             let hasActiveSource = false;
 
             if (saved && saved.fileData) {
                 const blob = new Blob([saved.fileData], { type: saved.fileType || 'audio/mpeg' });
-                const url = URL.createObjectURL(blob);
-                customAudio.src = url;
-                savedTrackName = saved.fileName || 'Nhạc đã lưu';
-                updateSavedUI(true);
+                customAudio.src = URL.createObjectURL(blob);
                 hasActiveSource = true;
             } else if (bundledUrl) {
                 customAudio.src = bundledUrl;
-                savedTrackName = 'Nhạc Giáng Sinh (Đính kèm)';
                 hasActiveSource = true;
             }
 
-            // Khởi tạo sẵn AudioContext ngay lập tức
             if (!audioCtx) {
                 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
                 if (AudioContextClass) {
@@ -1091,7 +964,6 @@
                 }
             }
 
-            // Ép phát nhạc ngay lập tức khi mở trang
             const forceStartPlayback = () => {
                 if (isMusicPlaying) return;
                 if (hasActiveSource || customAudio.src) {
@@ -1099,20 +971,14 @@
                     customAudio.volume = 1.0;
                     customAudio.play().then(() => {
                         isMusicPlaying = true;
-                        musicIcon.textContent = '🔊';
-                        musicLabel.textContent = (savedTrackName || 'Đang phát nhạc').slice(0, 22);
                     }).catch(() => {
                         isMusicPlaying = false;
-                        musicIcon.textContent = '🔇';
-                        musicLabel.textContent = 'Chạm màn hình phát nhạc';
                     });
                 } else {
                     if (audioCtx && audioCtx.state === 'suspended') {
                         audioCtx.resume().catch(() => {});
                     }
                     isMusicPlaying = true;
-                    musicIcon.textContent = '🔊';
-                    musicLabel.textContent = 'Đang phát dàn nhạc Noel';
                     scheduleNextNote();
                 }
             };
@@ -1138,107 +1004,10 @@
             );
         }
 
+        // --- TƯƠNG TÁC CHẠM / DI CHUỘT TRÊN CANVAS CHÍNH ---
         let startTime = performance.now();
         let lastTime = performance.now();
-        let frameCount = 0;
-        let fpsTimer = 0;
-        let fps = 60;
 
-        // Sự kiện mở / đóng trang Cài đặt & Nhạc và chạy lại hiệu ứng mở màn
-        openSettingsBtn.addEventListener('click', () => {
-            settingsPage.classList.remove('hidden');
-            settingsPage.classList.add('flex');
-        });
-
-        closeSettingsBtn.addEventListener('click', () => {
-            settingsPage.classList.add('hidden');
-            settingsPage.classList.remove('flex');
-        });
-
-        replayIntroBtn.addEventListener('click', () => {
-            settingsPage.classList.add('hidden');
-            settingsPage.classList.remove('flex');
-            buildRevealGrid();
-            startTime = performance.now();
-        });
-
-        toggleMusicBtn.addEventListener('click', async () => {
-            isMusicPlaying = !isMusicPlaying;
-            if (isMusicPlaying) {
-                musicIcon.textContent = '🔊';
-                if (customAudio.src) {
-                    musicLabel.textContent = (savedTrackName || 'Đang phát nhạc').slice(0, 22);
-                    customAudio.play().catch(() => {});
-                } else {
-                    musicLabel.textContent = 'Đang phát dàn nhạc Noel';
-                    scheduleNextNote();
-                }
-            } else {
-                musicIcon.textContent = '🔇';
-                musicLabel.textContent = savedTrackName ? `Phát: ${savedTrackName.slice(0, 18)}` : 'Bật nhạc Noel';
-                clearTimeout(musicTimer);
-                customAudio.pause();
-            }
-
-            const existing = await loadMusicState();
-            await saveMusicState({
-                fileData: existing ? existing.fileData : null,
-                fileType: existing ? existing.fileType : '',
-                fileName: existing ? existing.fileName : '',
-                autoPlay: isMusicPlaying
-            });
-        });
-
-        audioUpload.addEventListener('change', async (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            clearTimeout(musicTimer);
-
-            const arrayBuffer = await file.arrayBuffer();
-            const blob = new Blob([arrayBuffer], { type: file.type || 'audio/mpeg' });
-            const url = URL.createObjectURL(blob);
-
-            customAudio.src = url;
-            savedTrackName = file.name;
-
-            await saveMusicState({
-                fileData: arrayBuffer,
-                fileType: file.type || 'audio/mpeg',
-                fileName: file.name,
-                autoPlay: true
-            });
-            updateSavedUI(true);
-
-            customAudio.play().then(() => {
-                isMusicPlaying = true;
-                musicIcon.textContent = '🔊';
-                musicLabel.textContent = file.name.slice(0, 22);
-            }).catch(() => {});
-        });
-
-        clearSavedMusicBtn.addEventListener('click', async () => {
-            customAudio.pause();
-            customAudio.removeAttribute('src');
-            customAudio.load();
-            savedTrackName = '';
-            updateSavedUI(false);
-
-            await saveMusicState({
-                fileData: null,
-                fileType: '',
-                fileName: '',
-                autoPlay: isMusicPlaying
-            });
-
-            if (isMusicPlaying) {
-                musicLabel.textContent = 'Đang phát dàn nhạc Noel';
-                scheduleNextNote();
-            } else {
-                musicLabel.textContent = 'Bật nhạc Noel';
-            }
-        });
-
-        // Tương tác chạm / di chuột trên canvas chính
         function handlePointerMove(clientX, clientY) {
             const rect = canvas.getBoundingClientRect();
             if (rect.width <= 0 || rect.height <= 0) return;
@@ -1275,18 +1044,7 @@
 
                 update(dt, elapsed);
                 drawSceneToOffscreen(elapsed);
-                const glyphs = renderAsciiFromOffscreen(elapsed);
-
-                frameCount++;
-                fpsTimer += dt;
-                if (fpsTimer >= 0.5) {
-                    fps = Math.round(frameCount / fpsTimer);
-                    frameCount = 0;
-                    fpsTimer = 0;
-                    if (statsBar) {
-                        statsBar.textContent = `frame ${Math.floor(elapsed * 60)} • glyphs ${glyphs.toLocaleString()} • ${fps} fps`;
-                    }
-                }
+                renderAsciiFromOffscreen(elapsed);
             } catch (e) {
                 console.error(e);
             }
@@ -1303,10 +1061,13 @@
         // Khởi tạo ngay lập tức
         initParticles();
         resize();
-        restoreSavedMusic();
+        initAutoMusic();
         setTimeout(resize, 120);
         requestAnimationFrame(animate);
     </script>
 </body>
 </html>
+```
+
+Mình đã xóa hoàn toàn nút bánh răng `⚙️` và bảng cài đặt khỏi màn hình. Bạn chỉ cần copy lại đoạn code mới này dán đè vào file **`index.html`** trên GitHub là xong!
 ```
