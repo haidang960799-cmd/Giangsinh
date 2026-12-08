@@ -26,6 +26,7 @@
             width: 100%;
             height: 100%;
             touch-action: none;
+            cursor: pointer;
         }
 
         .crt-overlay {
@@ -36,10 +37,10 @@
 </head>
 <body class="relative w-screen h-screen overflow-hidden">
 
-    <!-- Thẻ audio ẩn để phát nhạc ngay khi mở trang -->
-    <audio id="custom-audio" loop autoplay playsinline preload="auto"></audio>
+    <!-- Thẻ audio ẩn ưu tiên phát file music.mp3 nếu có trên GitHub -->
+    <audio id="custom-audio" loop playsinline preload="auto"></audio>
 
-    <!-- Canvas chính hiển thị chữ ASCII -->
+    <!-- Canvas chính hiển thị cả Hộp Quà ASCII và Mèo Giáng Sinh ASCII -->
     <canvas id="ascii-canvas"></canvas>
 
     <!-- Lớp phủ tối góc tăng chiều sâu -->
@@ -48,6 +49,7 @@
     <script>
         const canvas = document.getElementById('ascii-canvas');
         const ctx = canvas.getContext('2d', { alpha: false });
+        const customAudio = document.getElementById('custom-audio');
 
         // Canvas ẩn để vẽ khung hình gốc trước khi chuyển thành chữ
         const offCanvas = document.createElement('canvas');
@@ -56,15 +58,22 @@
         // Bộ ký tự sắp xếp theo độ dày nét từ thưa đến đặc
         const ASCII_CHARS = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
 
-        // Cố định ở độ nét cao
         const charSize = 7;
         let cols = 0;
         let rows = 0;
 
-        // Trạng thái hiệu ứng xuất hiện khi mở web
-        const INTRO_DURATION = 2.6;
+        // Trạng thái màn hình: 'gift' = Hộp quà ASCII, 'cat' = Mèo Giáng sinh + Nhạc
+        let sceneMode = 'gift';
+
+        // Trạng thái hiệu ứng vệt sao băng bay vòng tròn xuất hiện mèo
+        const INTRO_DURATION = 3.2;
         let cellRevealThresholds = new Float32Array(0);
         let cellRevealColors = [];
+        let shootingStars = [];
+
+        // Biến thời gian duy nhất
+        let startTime = performance.now();
+        let lastTime = performance.now();
 
         // Trạng thái tương tác của người dùng
         const pointer = {
@@ -120,9 +129,9 @@
                 }
             }
 
-            hearts = [
-                { x: 0.34, y: 0.22, size: 1, alpha: 0.9, vy: 0.02, phase: 0 },
-                { x: 0.43, y: 0.24, size: 0.85, alpha: 0.8, vy: 0.018, phase: 1.5 }
+            // Khởi tạo 1 vệt sao băng duy nhất bay vòng tròn từ tâm xoáy bung ra ngoài
+            shootingStars = [
+                { angleOffset: 0, color: '#fde047', trailColor: 'rgba(253, 224, 71, 0.9)', size: 1.25 }
             ];
         }
 
@@ -142,7 +151,7 @@
             const totalCells = cols * rows;
             cellRevealThresholds = new Float32Array(totalCells);
             cellRevealColors = new Array(totalCells);
-            const sparkPalette = ['#34d399', '#38bdf8', '#f472b6', '#fbbf24', '#ffffff'];
+            const sparkPalette = ['#fde047', '#38bdf8', '#f472b6', '#34d399', '#ffffff'];
 
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
@@ -150,10 +159,19 @@
                     const nx = (c / Math.max(1, cols)) - 0.5;
                     const ny = (r / Math.max(1, rows)) - 0.5;
                     const dist = Math.hypot(nx * 1.1, ny);
-                    cellRevealThresholds[idx] = Math.min(0.95, dist * 1.15 + Math.random() * 0.28);
+                    // Góc xoáy xoắn ốc theo đường bay của vệt sao băng từ tâm ra ngoài
+                    const angle = Math.atan2(ny, nx);
+                    const spiralPhase = ((angle + Math.PI) / (Math.PI * 2) - dist * 2.2 + 4) % 1;
+                    const radialOrder = Math.min(1, dist * 1.35);
+                    cellRevealThresholds[idx] = Math.min(0.94, radialOrder * 0.68 + spiralPhase * 0.22 + Math.random() * 0.08);
                     cellRevealColors[idx] = sparkPalette[(r * 7 + c * 13) % sparkPalette.length];
                 }
             }
+
+            // Chỉ giữ duy nhất 1 vệt sao băng bay vòng tròn từ tâm bung ra ngoài
+            shootingStars = [
+                { angleOffset: 0, color: '#fde047', trailColor: 'rgba(253, 224, 71, 0.9)', size: 1.25 }
+            ];
         }
 
         function resize() {
@@ -179,6 +197,30 @@
 
         // --- CẬP NHẬT VẬT LÝ & CHUYỂN ĐỘNG ---
         function update(dt, elapsed) {
+            // Tuyết rơi liên tục ở cả màn hình hộp quà lẫn màn hình mèo
+            for (const p of snowParticles) {
+                p.y += p.speedY * dt;
+                p.x += Math.sin(elapsed * 1.5 + p.phase) * 0.015 * dt + p.drift * dt;
+                if (sceneMode === 'gift') {
+                    if (p.y > 0.98) {
+                        p.y = 0.02;
+                        p.x = Math.random();
+                    }
+                    if (p.x < 0) p.x = 1;
+                    if (p.x > 1) p.x = 0;
+                } else {
+                    if (p.y > 0.72) {
+                        p.y = 0.06;
+                        p.x = 0.08 + Math.random() * 0.44;
+                    }
+                    if (p.x < 0.07) p.x = 0.51;
+                    if (p.x > 0.52) p.x = 0.08;
+                }
+            }
+
+            if (sceneMode !== 'cat') return;
+
+            // Mục tiêu góc nghiêng đầu mèo sinh động với nhịp nghiêng trái/phải tự nhiên
             const tiltWave = Math.sin(elapsed * 1.65) * 0.24 + Math.sin(elapsed * 3.3) * 0.05;
             const bounceWave = Math.sin(elapsed * 3.3) * 0.016;
             let targetAngle = tiltWave;
@@ -223,18 +265,6 @@
                 spring.blinkTimer = 0;
             }
 
-            // Tuyết rơi trong cửa sổ
-            for (const p of snowParticles) {
-                p.y += p.speedY * dt;
-                p.x += Math.sin(elapsed * 1.5 + p.phase) * 0.015 * dt + p.drift * dt;
-                if (p.y > 0.72) {
-                    p.y = 0.06;
-                    p.x = 0.08 + Math.random() * 0.44;
-                }
-                if (p.x < 0.07) p.x = 0.51;
-                if (p.x > 0.52) p.x = 0.08;
-            }
-
             // Tim bay lên
             for (let i = hearts.length - 1; i >= 0; i--) {
                 const h = hearts[i];
@@ -267,11 +297,93 @@
             const W = offCanvas.width;
             const H = offCanvas.height;
 
-            // 1. Nền tối ấm áp ban đêm
+            // Nền tối ấm áp ban đêm
             offCtx.fillStyle = '#06080d';
             offCtx.fillRect(0, 0, W, H);
 
-            // 2. Cửa sổ tuyết rơi bên trái
+            // MÀN HÌNH 1: HỘP QUÀ GIÁNG SINH BẰNG CÁC DÒNG CHỮ ASCII
+            if (sceneMode === 'gift') {
+                // Tuyết rơi lung linh xung quanh hộp quà
+                offCtx.fillStyle = '#cbd5e1';
+                for (const p of snowParticles) {
+                    offCtx.beginPath();
+                    offCtx.arc(p.x * W, p.y * H, Math.max(0.7, p.r * W * 0.9), 0, Math.PI * 2);
+                    offCtx.fill();
+                }
+
+                const bounce = Math.sin(elapsed * 3.2) * H * 0.018;
+                const tilt = Math.sin(elapsed * 2.1) * 0.05;
+                const cx = W * 0.5;
+                const cy = H * 0.46 + bounce;
+                const boxW = Math.min(W * 0.48, H * 0.35);
+                const boxH = boxW * 0.88;
+
+                // Hào quang ấm áp phía sau hộp quà
+                const glow = offCtx.createRadialGradient(cx, cy, boxW * 0.1, cx, cy, boxW * 1.2);
+                glow.addColorStop(0, 'rgba(251, 191, 36, 0.38)');
+                glow.addColorStop(0.6, 'rgba(220, 38, 38, 0.16)');
+                glow.addColorStop(1, 'rgba(6, 8, 13, 0)');
+                offCtx.fillStyle = glow;
+                offCtx.beginPath();
+                offCtx.arc(cx, cy, boxW * 1.2, 0, Math.PI * 2);
+                offCtx.fill();
+
+                offCtx.save();
+                offCtx.translate(cx, cy);
+                offCtx.rotate(tilt);
+
+                // Thân hộp quà đỏ rực
+                const boxGrad = offCtx.createLinearGradient(-boxW * 0.5, -boxH * 0.5, boxW * 0.5, boxH * 0.5);
+                boxGrad.addColorStop(0, '#f43f5e');
+                boxGrad.addColorStop(0.5, '#dc2626');
+                boxGrad.addColorStop(1, '#991b1b');
+                offCtx.fillStyle = boxGrad;
+                offCtx.beginPath();
+                offCtx.roundRect(-boxW * 0.46, -boxH * 0.32, boxW * 0.92, boxH * 0.82, boxW * 0.06);
+                offCtx.fill();
+
+                // Nắp hộp quà nhô nhẹ phía trên
+                offCtx.fillStyle = '#ef4444';
+                offCtx.beginPath();
+                offCtx.roundRect(-boxW * 0.51, -boxH * 0.48, boxW * 1.02, boxH * 0.2, boxW * 0.05);
+                offCtx.fill();
+
+                // Dải ruy băng vàng óng chữ thập
+                offCtx.fillStyle = '#fde047';
+                offCtx.fillRect(-boxW * 0.09, -boxH * 0.48, boxW * 0.18, boxH * 0.98);
+                offCtx.fillRect(-boxW * 0.46, boxH * 0.02, boxW * 0.92, boxH * 0.14);
+
+                // Chiếc nơ bướm vàng lớn trên đỉnh nắp hộp
+                offCtx.fillStyle = '#facc15';
+                offCtx.beginPath();
+                offCtx.ellipse(-boxW * 0.17, -boxH * 0.57, boxW * 0.17, boxH * 0.11, -0.35, 0, Math.PI * 2);
+                offCtx.ellipse(boxW * 0.17, -boxH * 0.57, boxW * 0.17, boxH * 0.11, 0.35, 0, Math.PI * 2);
+                offCtx.fill();
+                offCtx.fillStyle = '#fef08a';
+                offCtx.beginPath();
+                offCtx.arc(0, -boxH * 0.53, boxW * 0.08, 0, Math.PI * 2);
+                offCtx.fill();
+
+                offCtx.restore();
+
+                // Các ngôi sao nhỏ nhấp nháy quanh hộp quà
+                for (let s = 0; s < 8; s++) {
+                    const ang = (s / 8) * Math.PI * 2 + elapsed * 0.6;
+                    const dist = boxW * (0.72 + 0.12 * Math.sin(elapsed * 3 + s));
+                    const sx = cx + Math.cos(ang) * dist;
+                    const sy = cy + Math.sin(ang) * dist * 0.85;
+                    const pulse = 0.4 + 0.6 * Math.sin(elapsed * 5 + s * 1.3);
+                    offCtx.fillStyle = s % 2 === 0 ? '#fde047' : '#34d399';
+                    offCtx.globalAlpha = pulse;
+                    offCtx.beginPath();
+                    offCtx.arc(sx, sy, Math.max(1.1, W * 0.012), 0, Math.PI * 2);
+                    offCtx.fill();
+                }
+                offCtx.globalAlpha = 1;
+                return;
+            }
+
+            // MÀN HÌNH 2: CẢNH MÈO GIÁNG SINH + CÂY THÔNG + ÔNG GIÀ NOEL
             const winX = W * 0.08;
             const winY = H * 0.06;
             const winW = W * 0.44;
@@ -284,13 +396,13 @@
             offCtx.fillStyle = skyGrad;
             offCtx.fillRect(winX, winY, winW, winH);
 
-            // --- ÔNG GIÀ NOEL CƯỠI XE TUẦN LỘC BAY NGOÀI CỬA SỔ ---
+            // Ông già Noel cưỡi xe tuần lộc bay ngoài cửa sổ
             offCtx.save();
             offCtx.beginPath();
             offCtx.rect(winX, winY, winW, winH);
             offCtx.clip();
 
-            // Vầng trăng khuyết vàng dịu góc trên cửa sổ
+            // Vầng trăng khuyết vàng dịu
             offCtx.fillStyle = '#fef08a';
             offCtx.beginPath();
             offCtx.arc(winX + winW * 0.22, winY + winH * 0.18, Math.max(2.2, W * 0.032), 0, Math.PI * 2);
@@ -300,7 +412,6 @@
             offCtx.arc(winX + winW * 0.245, winY + winH * 0.165, Math.max(2.0, W * 0.028), 0, Math.PI * 2);
             offCtx.fill();
 
-            // Ông già Noel bay lượn nhịp nhàng qua khung cửa sổ
             const santaCycle = (elapsed * 0.16) % 1;
             const santaX = winX - winW * 0.25 + santaCycle * (winW * 1.55);
             const santaY = winY + winH * 0.28 + Math.sin(elapsed * 2.6) * (winH * 0.045);
@@ -310,14 +421,13 @@
             offCtx.translate(santaX, santaY);
             offCtx.rotate(-0.08 + Math.cos(elapsed * 2.6) * 0.05);
 
-            // Chú tuần lộc dẫn đường phía trước
+            // Tuần lộc dẫn đường
             const deerX = 11 * sScale;
             const deerY = -1.5 * sScale + Math.sin(elapsed * 8) * 0.8 * sScale;
             offCtx.fillStyle = '#b45309';
             offCtx.beginPath();
             offCtx.ellipse(deerX, deerY, 3.8 * sScale, 2.0 * sScale, 0, 0, Math.PI * 2);
             offCtx.fill();
-            // Đầu & gạc tuần lộc
             offCtx.beginPath();
             offCtx.arc(deerX + 3.4 * sScale, deerY - 2.0 * sScale, 1.7 * sScale, 0, Math.PI * 2);
             offCtx.fill();
@@ -329,13 +439,13 @@
             offCtx.moveTo(deerX + 3.8 * sScale, deerY - 3.5 * sScale);
             offCtx.lineTo(deerX + 4.8 * sScale, deerY - 5.2 * sScale);
             offCtx.stroke();
-            // Mũi đỏ phát sáng của tuần lộc Rudolph
+            // Mũi đỏ phát sáng
             offCtx.fillStyle = '#ff2a2a';
             offCtx.beginPath();
             offCtx.arc(deerX + 5.1 * sScale, deerY - 2.0 * sScale, 0.95 * sScale, 0, Math.PI * 2);
             offCtx.fill();
 
-            // Dây cương vàng nối từ xe trượt tới tuần lộc
+            // Dây cương
             offCtx.strokeStyle = '#fbbf24';
             offCtx.lineWidth = Math.max(0.6, 0.45 * sScale);
             offCtx.beginPath();
@@ -343,7 +453,7 @@
             offCtx.lineTo(deerX - 2.5 * sScale, deerY - 0.5 * sScale);
             offCtx.stroke();
 
-            // Cỗ xe trượt tuyết màu đỏ viền vàng
+            // Cỗ xe trượt tuyết
             offCtx.fillStyle = '#dc2626';
             offCtx.beginPath();
             offCtx.roundRect(-6.5 * sScale, -1.2 * sScale, 9.5 * sScale, 3.6 * sScale, 1.2 * sScale);
@@ -356,28 +466,25 @@
             offCtx.quadraticCurveTo(5.8 * sScale, 3.2 * sScale, 6.2 * sScale, 1.6 * sScale);
             offCtx.stroke();
 
-            // Túi quà đầy ắp phía sau xe
+            // Túi quà xanh
             offCtx.fillStyle = '#15803d';
             offCtx.beginPath();
             offCtx.arc(-4.2 * sScale, -2.2 * sScale, 2.6 * sScale, 0, Math.PI * 2);
             offCtx.fill();
 
-            // Thân & đầu Ông già Noel
+            // Ông già Noel
             offCtx.fillStyle = '#ef4444';
             offCtx.beginPath();
             offCtx.arc(-0.2 * sScale, -2.5 * sScale, 2.7 * sScale, 0, Math.PI * 2);
             offCtx.fill();
-            // Chòm râu trắng bồng bềnh
             offCtx.fillStyle = '#ffffff';
             offCtx.beginPath();
             offCtx.arc(0.4 * sScale, -4.3 * sScale, 2.0 * sScale, 0, Math.PI * 2);
             offCtx.fill();
-            // Khuôn mặt hồng hào
             offCtx.fillStyle = '#fed7aa';
             offCtx.beginPath();
             offCtx.arc(0.5 * sScale, -5.0 * sScale, 1.3 * sScale, 0, Math.PI * 2);
             offCtx.fill();
-            // Mũ đỏ chóp trắng
             offCtx.fillStyle = '#dc2626';
             offCtx.beginPath();
             offCtx.moveTo(-1.0 * sScale, -5.7 * sScale);
@@ -390,7 +497,7 @@
             offCtx.arc(-0.7 * sScale, -8.3 * sScale, 0.8 * sScale, 0, Math.PI * 2);
             offCtx.fill();
 
-            // Cánh tay ông già Noel vẫy chào vui vẻ
+            // Tay vẫy chào
             const waveAngle = Math.sin(elapsed * 7) * 0.45;
             offCtx.save();
             offCtx.translate(1.2 * sScale, -3.2 * sScale);
@@ -411,7 +518,7 @@
             offCtx.restore();
             offCtx.restore();
 
-            // Hạt tuyết rơi bên ngoài
+            // Hạt tuyết rơi bên ngoài cửa sổ
             offCtx.fillStyle = '#e2e8f0';
             for (const p of snowParticles) {
                 if (p.x >= 0.08 && p.x <= 0.52 && p.y >= 0.06 && p.y <= 0.70) {
@@ -432,16 +539,14 @@
             offCtx.lineTo(winX + winW, winY + winH * 0.48);
             offCtx.stroke();
 
-            // 3. Cây thông Noel bên phải
+            // Cây thông Noel bên phải
             const treeX = W * 0.78;
             const treeTopY = H * 0.14;
             const treeBotY = H * 0.84;
 
-            // Thân cây
             offCtx.fillStyle = '#422006';
             offCtx.fillRect(treeX - W * 0.03, treeBotY - H * 0.04, W * 0.06, H * 0.08);
 
-            // Các tầng tán lá thông
             const layers = 4;
             for (let i = 0; i < layers; i++) {
                 const t0 = i / layers;
@@ -484,16 +589,16 @@
                 offCtx.restore();
             }
 
-            // 4. Sàn gỗ ấm áp phía dưới
+            // Sàn gỗ ấm áp phía dưới
             offCtx.fillStyle = '#1c120c';
             offCtx.fillRect(0, H * 0.85, W, H * 0.15);
 
-            // 5. CHÚ MÈO GIÁNG SINH Ở TRUNG TÂM
+            // CHÚ MÈO GIÁNG SINH Ở TRUNG TÂM
             const catX = W * 0.44;
             const catBaseY = H * 0.86;
             const breathe = Math.sin(elapsed * 3.3) * H * 0.006;
 
-            // Đuôi mèo vẫy mềm mại sang phải
+            // Đuôi mèo vẫy mềm mại
             const tailWag = Math.sin(elapsed * 3.2) * W * 0.042;
             const tailLift = Math.cos(elapsed * 3.2) * H * 0.015;
             offCtx.strokeStyle = '#cbd5e1';
@@ -504,7 +609,7 @@
             offCtx.quadraticCurveTo(catX + W * 0.27, catBaseY - H * 0.02, catX + W * 0.25 + tailWag, catBaseY - H * 0.16 + tailLift);
             offCtx.stroke();
 
-            // Thân mèo ngồi có nhịp thở nhún nhẹ
+            // Thân mèo ngồi
             const bodyGrad = offCtx.createRadialGradient(catX, catBaseY - H * 0.14 + breathe, W * 0.02, catX, catBaseY - H * 0.14 + breathe, W * 0.22);
             bodyGrad.addColorStop(0, '#f8fafc');
             bodyGrad.addColorStop(0.7, '#cbd5e1');
@@ -543,7 +648,7 @@
             }
             offCtx.globalAlpha = 1;
 
-            // Chiếc nơ đỏ xinh xắn ở cổ nhún theo nhịp thở
+            // Chiếc nơ đỏ xinh xắn ở cổ
             const bowY = catBaseY - H * 0.285 + breathe * 0.8;
             offCtx.fillStyle = '#dc2626';
             offCtx.beginPath();
@@ -556,13 +661,12 @@
             offCtx.lineTo(catX + W * 0.065, bowY + H * 0.025);
             offCtx.closePath();
             offCtx.fill();
-            // Nút thắt giữa nơ
             offCtx.fillStyle = '#991b1b';
             offCtx.beginPath();
             offCtx.arc(catX, bowY, Math.max(1.2, W * 0.016), 0, Math.PI * 2);
             offCtx.fill();
 
-            // --- ĐẦU MÈO (CÓ CHUYỂN ĐỘNG LÒ XO NGHIÊNG & ĐỘ TRỄ TAI) ---
+            // ĐẦU MÈO
             offCtx.save();
             const headCenterX = catX;
             const headCenterY = H * 0.45 + spring.dy * H;
@@ -571,10 +675,8 @@
 
             const headRx = W * 0.19;
             const headRy = H * 0.145;
-
-            // Hai tai mèo với độ trễ lò xo + nhịp vẫy nhẹ độc lập
             const earSway = (spring.earLag - spring.angle) * 0.85 + Math.sin(elapsed * 4.2) * 0.06;
-            
+
             // Tai trái
             offCtx.save();
             offCtx.translate(-headRx * 0.62, -headRy * 0.72);
@@ -586,7 +688,6 @@
             offCtx.lineTo(headRx * 0.38, headRy * 0.15);
             offCtx.closePath();
             offCtx.fill();
-            // Lòng tai hồng
             offCtx.fillStyle = '#fda4af';
             offCtx.beginPath();
             offCtx.moveTo(-headRx * 0.18, headRy * 0.1);
@@ -607,7 +708,6 @@
             offCtx.lineTo(headRx * 0.35, headRy * 0.2);
             offCtx.closePath();
             offCtx.fill();
-            // Lòng tai hồng
             offCtx.fillStyle = '#fda4af';
             offCtx.beginPath();
             offCtx.moveTo(-headRx * 0.2, headRy * 0.08);
@@ -617,7 +717,7 @@
             offCtx.fill();
             offCtx.restore();
 
-            // Khuôn mặt mèo tròn trịa
+            // Khuôn mặt mèo
             const faceGrad = offCtx.createRadialGradient(0, -headRy * 0.1, headRx * 0.1, 0, 0, headRx * 1.1);
             faceGrad.addColorStop(0, '#ffffff');
             faceGrad.addColorStop(0.75, '#e2e8f0');
@@ -652,13 +752,11 @@
                     const ex = side * eyeOffsetX;
                     const ey = eyeOffsetY;
 
-                    // Tròng mắt xanh ngọc lục bảo
                     offCtx.fillStyle = '#15803d';
                     offCtx.beginPath();
                     offCtx.arc(ex, ey, eyeR, 0, Math.PI * 2);
                     offCtx.fill();
 
-                    // Con ngươi đen liếc theo hướng nhìn
                     const px = ex + spring.eyeX * W;
                     const py = ey + spring.eyeY * H;
                     offCtx.fillStyle = '#090d16';
@@ -666,7 +764,6 @@
                     offCtx.arc(px, py, eyeR * 0.68, 0, Math.PI * 2);
                     offCtx.fill();
 
-                    // Đốm sáng phản chiếu long lanh trong mắt
                     offCtx.fillStyle = '#ffffff';
                     offCtx.beginPath();
                     offCtx.arc(px - eyeR * 0.25, py - eyeR * 0.28, eyeR * 0.28, 0, Math.PI * 2);
@@ -682,7 +779,7 @@
             offCtx.ellipse(headRx * 0.56, headRy * 0.28, headRx * 0.16, headRy * 0.09, 0, 0, Math.PI * 2);
             offCtx.fill();
 
-            // Chiếc mũi hồng nhỏ xinh
+            // Chiếc mũi hồng
             offCtx.fillStyle = '#fb7185';
             offCtx.beginPath();
             offCtx.moveTo(-headRx * 0.09, headRy * 0.24);
@@ -691,7 +788,7 @@
             offCtx.closePath();
             offCtx.fill();
 
-            // Miệng mèo hình chữ ω nhỏ
+            // Miệng mèo
             offCtx.strokeStyle = '#334155';
             offCtx.lineWidth = Math.max(1, W * 0.008);
             offCtx.beginPath();
@@ -702,7 +799,7 @@
             offCtx.quadraticCurveTo(headRx * 0.06, headRy * 0.53, headRx * 0.13, headRy * 0.46);
             offCtx.stroke();
 
-            // Ria mép rung rinh nhẹ hai bên má
+            // Ria mép rung rinh
             const whiskerTwitch = Math.sin(elapsed * 5.2) * 0.07;
             offCtx.strokeStyle = '#94a3b8';
             offCtx.lineWidth = Math.max(0.8, W * 0.006);
@@ -721,7 +818,7 @@
 
             offCtx.restore();
 
-            // 6. Vẽ các trái tim hồng bay lơ lửng
+            // Các trái tim hồng bay lơ lửng
             for (const h of hearts) {
                 offCtx.save();
                 offCtx.globalAlpha = Math.max(0, h.alpha);
@@ -730,7 +827,7 @@
             }
         }
 
-        // --- CHUYỂN ĐỔI PIXEL SANG KÝ TỰ ASCII CÓ MÀU + HIỆU ỨNG XUẤT HIỆN ---
+        // --- CHUYỂN ĐỔI PIXEL SANG KÝ TỰ ASCII CÓ MÀU ---
         function renderAsciiFromOffscreen(elapsed) {
             const w = offCanvas.width;
             const h = offCanvas.height;
@@ -755,8 +852,8 @@
 
             const cellW = screenW / w;
             const cellH = screenH / h;
-            const introProgress = Math.min(1, elapsed / INTRO_DURATION);
-            const isIntro = introProgress < 1;
+            const introProgress = sceneMode === 'gift' ? 1 : Math.min(1, elapsed / INTRO_DURATION);
+            const isIntro = sceneMode === 'cat' && introProgress < 1;
             const charLen = ASCII_CHARS.length - 1;
 
             for (let r = 0; r < h; r++) {
@@ -773,9 +870,7 @@
 
                     if (isIntro) {
                         const threshold = cellRevealThresholds[idx] || 0;
-                        if (introProgress < threshold - 0.14) {
-                            continue;
-                        }
+                        if (introProgress < threshold - 0.14) continue;
                         if (introProgress < threshold + 0.08) {
                             const randChar = ASCII_CHARS[Math.floor(Math.random() * charLen)];
                             ctx.fillStyle = cellRevealColors[idx] || '#34d399';
@@ -800,214 +895,274 @@
                 }
             }
 
-            // Vẽ hào quang sóng năng lượng lan tỏa lúc mở màn
+            // Sóng năng lượng lan tỏa khi hộp quà mở ra thành chú mèo
             if (isIntro) {
-                const maxRadius = Math.hypot(screenW * 0.5, screenH * 0.5);
-                const waveRadius = introProgress * maxRadius * 1.15;
+                const cx = screenW * 0.5;
+                const cy = screenH * 0.5;
+                const maxRadius = Math.hypot(cx, cy) * 0.96;
+                // Bán kính mở rộng dần theo quỹ đạo xoáy tròn từ tâm ra ngoài
+                const easeOut = 1 - Math.pow(1 - introProgress, 1.85);
+                const currentRadius = 6 + maxRadius * easeOut;
+                const baseAngle = introProgress * Math.PI * 7.5;
+                // Vẽ 1 vệt sao băng duy nhất bay vòng tròn từ tâm bung ra, phần đuôi lan tỏa rộng dần thành bụi sao
+                for (const star of shootingStars) {
+                    const headAngle = baseAngle + star.angleOffset;
+                    const trailSteps = 38;
+
+                    for (let s = trailSteps; s >= 0; s--) {
+                        const t = s / trailSteps;
+                        const a = headAngle - t * 2.15;
+                        const r = Math.max(2, currentRadius - t * 44 * Math.min(1, introProgress * 2.5));
+                        const baseX = cx + Math.cos(a) * r;
+                        const baseY = cy + Math.sin(a) * r;
+                        const alpha = Math.pow(1 - t, 1.35) * (1 - introProgress * 0.65);
+
+                        if (s === 0) {
+                            // Đầu sao băng rực sáng
+                            ctx.fillStyle = '#ffffff';
+                            ctx.shadowColor = star.color;
+                            ctx.shadowBlur = 18;
+                            ctx.beginPath();
+                            ctx.arc(baseX, baseY, 4.8 * star.size, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.shadowBlur = 0;
+                        } else {
+                            // Phần đuôi lan tỏa rộng dần ra phía sau tạo thành dải bụi sao lấp lánh
+                            const spreadRadius = Math.pow(t, 1.45) * 42 * (0.4 + introProgress * 0.8);
+                            const clusterCount = 1 + Math.floor(t * 4);
+                            for (let k = 0; k < clusterCount; k++) {
+                                const scatterAngle = a + Math.sin(s * 3.7 + k * 2.1) * 1.6;
+                                const scatterDist = (k === 0 ? 0.15 : (0.3 + ((s * 13 + k * 7) % 10) / 10)) * spreadRadius;
+                                const sx = baseX + Math.cos(scatterAngle) * scatterDist;
+                                const sy = baseY + Math.sin(scatterAngle) * scatterDist;
+
+                                const sparkChar = ASCII_CHARS[Math.max(2, Math.floor((1 - t * 0.7) * (ASCII_CHARS.length - 1)))];
+                                ctx.fillStyle = k % 2 === 0 ? '#fde047' : (k === 1 ? '#38bdf8' : '#f472b6');
+                                ctx.globalAlpha = Math.max(0, alpha * (k === 0 ? 1 : 0.72));
+                                ctx.font = `700 ${Math.max(6, Math.round(charSize * (1.3 - t * 0.5)))}px "Fira Code", monospace`;
+                                ctx.fillText(sparkChar, sx, sy);
+                            }
+                        }
+                    }
+                    ctx.globalAlpha = 1;
+                }
+                ctx.restore();
+            }
+
+            // Dòng chữ ASCII gợi ý nhấn vào hộp quà ở phía dưới
+            if (sceneMode === 'gift') {
+                const pulseAlpha = 0.65 + 0.35 * Math.sin(elapsed * 4);
                 ctx.save();
-                ctx.strokeStyle = `rgba(52, 211, 153, ${Math.max(0, (1 - introProgress) * 0.55)})`;
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(screenW * 0.5, screenH * 0.5, waveRadius, 0, Math.PI * 2);
-                ctx.stroke();
+                ctx.font = `700 ${Math.max(13, Math.min(18, screenW * 0.042))}px "Fira Code", monospace`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = `rgba(253, 224, 71, ${pulseAlpha})`;
+                ctx.fillText('[ NHẤN VÀO HỘP QUÀ ĐỂ MỞ ]', screenW * 0.5, screenH * 0.78);
+                ctx.font = `500 ${Math.max(11, Math.min(14, screenW * 0.032))}px "Fira Code", monospace`;
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+                ctx.fillText('✨ MERRY CHRISTMAS ✨', screenW * 0.5, screenH * 0.83);
                 ctx.restore();
             }
         }
 
-        // --- HỆ THỐNG DÀN NHẠC GIÁNG SINH ĐA ÂM (WEB AUDIO API) ---
+        // --- HỆ THỐNG DÀN NHẠC GIÁNG SINH ĐA ÂM (WEB AUDIO API + HỖ TRỢ FILE MP3 GITHUB) ---
         let audioCtx = null;
         let isMusicPlaying = false;
         let musicTimer = null;
-        let noteIndex = 0;
+        let stepIndex = 0;
+        let hasGithubMp3 = false;
 
-        const CHRISTMAS_MELODY = [
-            [392.00, 260], [523.25, 260], [523.25, 140], [587.33, 140], [523.25, 140], [493.88, 140],
-            [440.00, 260], [440.00, 260], [440.00, 260],
-            [587.33, 260], [587.33, 140], [659.25, 140], [587.33, 140], [523.25, 140],
-            [493.88, 260], [392.00, 260], [392.00, 260],
-            [659.25, 260], [659.25, 140], [698.46, 140], [659.25, 140], [587.33, 140],
-            [523.25, 260], [440.00, 260], [392.00, 140], [392.00, 140],
-            [440.00, 260], [587.33, 260], [493.88, 260], [523.25, 520],
-            [659.25, 240], [659.25, 240], [659.25, 480],
-            [659.25, 240], [659.25, 240], [659.25, 480],
-            [659.25, 240], [783.99, 240], [523.25, 340], [587.33, 140], [659.25, 760],
-            [698.46, 240], [698.46, 240], [698.46, 340], [698.46, 140],
-            [698.46, 240], [659.25, 240], [659.25, 240], [659.25, 240],
-            [659.25, 240], [587.33, 240], [587.33, 240], [659.25, 240], [587.33, 480], [783.99, 480]
+        // Bản phối Merry Christmas / Jingle Bells đa kênh (giai điệu + hợp âm + lục lạc)
+        const CHRISTMAS_SCORE = [
+            // We Wish You a Merry Christmas
+            { m: 392.00, c: [196.00, 246.94, 293.66], d: 320, bell: true },
+            { m: 523.25, c: [261.63, 329.63, 392.00], d: 320, bell: true },
+            { m: 523.25, c: [], d: 160, bell: false },
+            { m: 587.33, c: [], d: 160, bell: true },
+            { m: 523.25, c: [], d: 160, bell: false },
+            { m: 493.88, c: [], d: 160, bell: true },
+            { m: 440.00, c: [220.00, 261.63, 349.23], d: 320, bell: true },
+            { m: 440.00, c: [], d: 320, bell: true },
+
+            { m: 440.00, c: [220.00, 261.63, 349.23], d: 320, bell: true },
+            { m: 587.33, c: [293.66, 349.23, 440.00], d: 320, bell: true },
+            { m: 587.33, c: [], d: 160, bell: false },
+            { m: 659.25, c: [], d: 160, bell: true },
+            { m: 587.33, c: [], d: 160, bell: false },
+            { m: 523.25, c: [], d: 160, bell: true },
+            { m: 493.88, c: [196.00, 246.94, 293.66], d: 320, bell: true },
+            { m: 392.00, c: [], d: 320, bell: true },
+
+            { m: 392.00, c: [196.00, 246.94, 293.66], d: 320, bell: true },
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 320, bell: true },
+            { m: 659.25, c: [], d: 160, bell: false },
+            { m: 698.46, c: [], d: 160, bell: true },
+            { m: 659.25, c: [], d: 160, bell: false },
+            { m: 587.33, c: [], d: 160, bell: true },
+            { m: 523.25, c: [220.00, 261.63, 329.63], d: 320, bell: true },
+            { m: 440.00, c: [], d: 320, bell: true },
+
+            { m: 392.00, c: [196.00, 246.94, 293.66], d: 160, bell: false },
+            { m: 392.00, c: [], d: 160, bell: true },
+            { m: 440.00, c: [220.00, 261.63, 349.23], d: 320, bell: true },
+            { m: 587.33, c: [246.94, 293.66, 392.00], d: 320, bell: true },
+            { m: 493.88, c: [], d: 320, bell: true },
+            { m: 523.25, c: [261.63, 329.63, 392.00], d: 640, bell: true },
+
+            // Điệp khúc Jingle Bells rộn ràng
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 240, bell: true },
+            { m: 659.25, c: [], d: 240, bell: true },
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 480, bell: true },
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 240, bell: true },
+            { m: 659.25, c: [], d: 240, bell: true },
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 480, bell: true },
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 240, bell: true },
+            { m: 783.99, c: [], d: 240, bell: true },
+            { m: 523.25, c: [261.63, 329.63, 392.00], d: 340, bell: true },
+            { m: 587.33, c: [], d: 140, bell: false },
+            { m: 659.25, c: [261.63, 329.63, 392.00], d: 720, bell: true }
         ];
 
-        function playMusicBoxNote(freq, durationMs) {
+        function ensureAudioContext() {
             if (!audioCtx) {
                 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                if (!AudioContextClass) return;
+                if (!AudioContextClass) return null;
                 audioCtx = new AudioContextClass();
             }
             if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
+                audioCtx.resume().catch(() => {});
             }
-
-            const now = audioCtx.currentTime;
-            const durSec = durationMs / 1000;
-
-            const osc1 = audioCtx.createOscillator();
-            const gain1 = audioCtx.createGain();
-            osc1.type = 'sine';
-            osc1.frequency.setValueAtTime(freq, now);
-            gain1.gain.setValueAtTime(0.001, now);
-            gain1.gain.exponentialRampToValueAtTime(0.14, now + 0.015);
-            gain1.gain.exponentialRampToValueAtTime(0.0008, now + durSec + 0.35);
-            osc1.connect(gain1);
-            gain1.connect(audioCtx.destination);
-            osc1.start(now);
-            osc1.stop(now + durSec + 0.4);
-
-            const osc2 = audioCtx.createOscillator();
-            const gain2 = audioCtx.createGain();
-            osc2.type = 'triangle';
-            osc2.frequency.setValueAtTime(freq * 2, now);
-            gain2.gain.setValueAtTime(0.0005, now);
-            gain2.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
-            gain2.gain.exponentialRampToValueAtTime(0.0004, now + durSec + 0.25);
-            osc2.connect(gain2);
-            gain2.connect(audioCtx.destination);
-            osc2.start(now);
-            osc2.stop(now + durSec + 0.3);
-
-            const oscBass = audioCtx.createOscillator();
-            const gainBass = audioCtx.createGain();
-            oscBass.type = 'sine';
-            oscBass.frequency.setValueAtTime(freq * 0.5, now);
-            gainBass.gain.setValueAtTime(0.001, now);
-            gainBass.gain.exponentialRampToValueAtTime(0.06, now + 0.03);
-            gainBass.gain.exponentialRampToValueAtTime(0.0008, now + durSec + 0.3);
-            oscBass.connect(gainBass);
-            gainBass.connect(audioCtx.destination);
-            oscBass.start(now);
-            oscBass.stop(now + durSec + 0.35);
+            return audioCtx;
         }
 
-        function scheduleNextNote() {
-            if (!isMusicPlaying) return;
-            const [freq, dur] = CHRISTMAS_MELODY[noteIndex % CHRISTMAS_MELODY.length];
-            playMusicBoxNote(freq, dur);
-            noteIndex++;
-            musicTimer = setTimeout(scheduleNextNote, dur + 35);
-        }
-
-        // --- TỰ ĐỘNG PHÁT NHẠC KHI MỞ TRANG ---
-        const customAudio = document.getElementById('custom-audio');
-        const DB_NAME = 'ChristmasCatAudioDB';
-        const STORE_NAME = 'audioStore';
-
-        function openAudioDB() {
-            return new Promise((resolve, reject) => {
-                if (!window.indexedDB) {
-                    reject(new Error('IndexedDB không được hỗ trợ'));
-                    return;
-                }
-                const request = indexedDB.open(DB_NAME, 2);
-                request.onupgradeneeded = (event) => {
-                    const db = event.target.result;
-                    if (!db.objectStoreNames.contains(STORE_NAME)) {
-                        db.createObjectStore(STORE_NAME);
-                    }
-                };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
+        function triggerSleighBell(ctxAudio, now) {
+            [3135.96, 4186.01, 5274.04].forEach((f, idx) => {
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f + idx * 140, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(0.022, now + 0.008);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
             });
         }
 
-        async function loadMusicState() {
-            try {
-                const db = await openAudioDB();
-                return new Promise((resolve, reject) => {
-                    const tx = db.transaction(STORE_NAME, 'readonly');
-                    const store = tx.objectStore(STORE_NAME);
-                    const req = store.get('permanentMusic');
-                    req.onsuccess = () => resolve(req.result || null);
-                    req.onerror = () => reject(req.error);
+        function playScoreStep(step) {
+            const ctxAudio = ensureAudioContext();
+            if (!ctxAudio) return;
+            const now = ctxAudio.currentTime;
+            const durSec = step.d / 1000;
+
+            // Chuông Celesta chính + hài âm octave
+            const oscMain = ctxAudio.createOscillator();
+            const oscOct = ctxAudio.createOscillator();
+            const gainMain = ctxAudio.createGain();
+            oscMain.type = 'sine';
+            oscOct.type = 'triangle';
+            oscMain.frequency.setValueAtTime(step.m, now);
+            oscOct.frequency.setValueAtTime(step.m * 2, now);
+
+            gainMain.gain.setValueAtTime(0.001, now);
+            gainMain.gain.linearRampToValueAtTime(0.15, now + 0.015);
+            gainMain.gain.exponentialRampToValueAtTime(0.0008, now + durSec + 0.45);
+
+            const gainOct = ctxAudio.createGain();
+            gainOct.gain.setValueAtTime(0.035, now);
+            gainOct.gain.exponentialRampToValueAtTime(0.0005, now + durSec * 0.6);
+
+            oscMain.connect(gainMain);
+            oscOct.connect(gainOct);
+            gainOct.connect(gainMain);
+            gainMain.connect(ctxAudio.destination);
+
+            oscMain.start(now);
+            oscOct.start(now);
+            oscMain.stop(now + durSec + 0.5);
+            oscOct.stop(now + durSec + 0.5);
+
+            // Hợp âm đệm ấm áp
+            if (step.c && step.c.length > 0) {
+                step.c.forEach(chordFreq => {
+                    const cOsc = ctxAudio.createOscillator();
+                    const cGain = ctxAudio.createGain();
+                    cOsc.type = 'sine';
+                    cOsc.frequency.setValueAtTime(chordFreq, now);
+                    cGain.gain.setValueAtTime(0.001, now);
+                    cGain.gain.linearRampToValueAtTime(0.035, now + 0.05);
+                    cGain.gain.exponentialRampToValueAtTime(0.0005, now + durSec + 0.6);
+                    cOsc.connect(cGain);
+                    cGain.connect(ctxAudio.destination);
+                    cOsc.start(now);
+                    cOsc.stop(now + durSec + 0.65);
                 });
-            } catch (e) {
-                return null;
+            }
+
+            // Lục lạc tuần lộc
+            if (step.bell) {
+                triggerSleighBell(ctxAudio, now);
             }
         }
 
-        async function checkBundledMp3() {
-            const candidates = ['music.mp3', encodeURI('atlasaudio-merry-christmas-617590 (1).mp3')];
-            for (const url of candidates) {
+        function scheduleNextScoreStep() {
+            if (!isMusicPlaying || hasGithubMp3) return;
+            const step = CHRISTMAS_SCORE[stepIndex % CHRISTMAS_SCORE.length];
+            playScoreStep(step);
+            stepIndex++;
+            musicTimer = setTimeout(scheduleNextScoreStep, step.d + 25);
+        }
+
+        // Kiểm tra xem trên GitHub có file music.mp3 hoặc atlasaudio-merry-christmas-617590 (1).mp3 không
+        async function detectGithubAudio() {
+            const candidates = [
+                'music.mp3',
+                'atlasaudio-merry-christmas-617590 (1).mp3',
+                'atlasaudio-merry-christmas-617590 (1)_2.mp3'
+            ];
+            for (const fileName of candidates) {
                 try {
-                    const res = await fetch(url, { method: 'HEAD' });
-                    if (res.ok) return url;
+                    const res = await fetch(encodeURI(fileName), { method: 'HEAD' });
+                    if (res.ok) {
+                        customAudio.src = encodeURI(fileName);
+                        hasGithubMp3 = true;
+                        break;
+                    }
                 } catch (e) {}
             }
-            return null;
         }
 
-        async function initAutoMusic() {
-            const saved = await loadMusicState();
-            const bundledUrl = await checkBundledMp3();
-            let hasActiveSource = false;
+        function startChristmasMusic() {
+            if (isMusicPlaying) return;
+            isMusicPlaying = true;
+            ensureAudioContext();
 
-            if (saved && saved.fileData) {
-                const blob = new Blob([saved.fileData], { type: saved.fileType || 'audio/mpeg' });
-                customAudio.src = URL.createObjectURL(blob);
-                hasActiveSource = true;
-            } else if (bundledUrl) {
-                customAudio.src = bundledUrl;
-                hasActiveSource = true;
+            if (hasGithubMp3 && customAudio.src) {
+                customAudio.play().catch(() => {
+                    hasGithubMp3 = false;
+                    scheduleNextScoreStep();
+                });
+            } else {
+                scheduleNextScoreStep();
             }
+        }
 
-            if (!audioCtx) {
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                if (AudioContextClass) {
-                    audioCtx = new AudioContextClass();
-                }
-            }
+        // --- HÀM MỞ HỘP QUÀ KHI NGƯỜI DÙNG CHẠM / NHẤN ---
+        function openGiftBox() {
+            if (sceneMode !== 'gift') return;
+            sceneMode = 'cat';
 
-            const forceStartPlayback = () => {
-                if (isMusicPlaying) return;
-                if (hasActiveSource || customAudio.src) {
-                    customAudio.muted = false;
-                    customAudio.volume = 1.0;
-                    customAudio.play().then(() => {
-                        isMusicPlaying = true;
-                    }).catch(() => {
-                        isMusicPlaying = false;
-                    });
-                } else {
-                    if (audioCtx && audioCtx.state === 'suspended') {
-                        audioCtx.resume().catch(() => {});
-                    }
-                    isMusicPlaying = true;
-                    scheduleNextNote();
-                }
-            };
+            // Phát nhạc ngay lập tức trong sự kiện chạm của người dùng
+            startChristmasMusic();
 
-            forceStartPlayback();
-
-            const unlockOnFirstGesture = () => {
-                if (audioCtx && audioCtx.state === 'suspended') {
-                    audioCtx.resume();
-                }
-                if (!isMusicPlaying) {
-                    forceStartPlayback();
-                }
-                if (isMusicPlaying && (!audioCtx || audioCtx.state === 'running')) {
-                    ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt =>
-                        window.removeEventListener(evt, unlockOnFirstGesture)
-                    );
-                }
-            };
-
-            ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(evt =>
-                window.addEventListener(evt, unlockOnFirstGesture, { passive: true })
-            );
+            // Khởi chạy hiệu ứng các dòng chữ giải mã thành chú mèo
+            buildRevealGrid();
+            startTime = performance.now();
+            lastTime = startTime;
         }
 
         // --- TƯƠNG TÁC CHẠM / DI CHUỘT TRÊN CANVAS CHÍNH ---
-        let startTime = performance.now();
-        let lastTime = performance.now();
-
         function handlePointerMove(clientX, clientY) {
             const rect = canvas.getBoundingClientRect();
             if (rect.width <= 0 || rect.height <= 0) return;
@@ -1018,12 +1173,24 @@
         }
 
         canvas.addEventListener('pointerdown', (e) => {
+            if (sceneMode === 'gift') {
+                openGiftBox();
+                return;
+            }
+            if (!isMusicPlaying) startChristmasMusic();
             handlePointerMove(e.clientX, e.clientY);
             spawnHeart(pointer.x, pointer.y);
             spring.dyVel -= 0.15;
         });
 
+        canvas.addEventListener('click', () => {
+            if (sceneMode === 'gift') {
+                openGiftBox();
+            }
+        });
+
         canvas.addEventListener('pointermove', (e) => {
+            if (sceneMode === 'gift') return;
             handlePointerMove(e.clientX, e.clientY);
         });
 
@@ -1061,13 +1228,10 @@
         // Khởi tạo ngay lập tức
         initParticles();
         resize();
-        initAutoMusic();
+        detectGithubAudio();
         setTimeout(resize, 120);
         requestAnimationFrame(animate);
     </script>
 </body>
 </html>
-```
-
-Mình đã xóa hoàn toàn nút bánh răng `⚙️` và bảng cài đặt khỏi màn hình. Bạn chỉ cần copy lại đoạn code mới này dán đè vào file **`index.html`** trên GitHub là xong!
 ```
